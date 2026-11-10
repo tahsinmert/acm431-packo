@@ -1,0 +1,406 @@
+openapi: 3.1.1
+info:
+  title: Kargoroo Pickup and Matching API
+  version: 0.1.0-draft
+  description: |
+    Draft contract for the first end-to-end flow. One student requests a pickup,
+    another offers help, and both can read the resulting match.
+
+    The first demo assumes a single authorized pickup point for each enabled
+    carrier. The service matches open records for the same carrier and different
+    students. Each request and offer can be linked to at most one match.
+    Concurrent submissions must preserve that rule.
+security:
+  - bearerAuth: []
+tags:
+  - name: Carriers
+  - name: Pickup requests
+  - name: Help offers
+  - name: Matches
+
+paths:
+  /v1/carriers:
+    get:
+      tags: [Carriers]
+      operationId: listCarriers
+      summary: List enabled carriers
+      responses:
+        '200':
+          description: Enabled carriers. An empty array means none are available.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Carrier'
+              example:
+                - carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+                  name: Example Carrier
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/pickup-requests:
+    post:
+      tags: [Pickup requests]
+      operationId: createPickupRequest
+      summary: Create a pickup request
+      description: |
+        Creates a request owned by the authenticated student. The service
+        attempts matching during creation. Read the request to get its current
+        status and match ID.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/SelectCarrier'
+      responses:
+        '201':
+          description: Request created or the original creation result replayed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickupRequestCreated'
+              example:
+                requestId: 68be675c-1f35-468a-aadf-5b4f78cab4ed
+        '400':
+          $ref: '#/components/responses/InvalidCreation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudentNotEligible'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+
+  /v1/pickup-requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Pickup requests]
+      operationId: getPickupRequest
+      summary: Get the caller's pickup request
+      description: Only the requester who created the record can read it.
+      responses:
+        '200':
+          description: Current request state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickupRequest'
+              examples:
+                open:
+                  value:
+                    requestId: 68be675c-1f35-468a-aadf-5b4f78cab4ed
+                    carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+                    status: OPEN
+                    matchId: null
+                matched:
+                  value:
+                    requestId: 68be675c-1f35-468a-aadf-5b4f78cab4ed
+                    carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+                    status: MATCHED
+                    matchId: 2f6ed9ea-0d72-4eb7-9052-124c4bd3f04c
+        '400':
+          $ref: '#/components/responses/InvalidId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/help-offers:
+    post:
+      tags: [Help offers]
+      operationId: createHelpOffer
+      summary: Offer to collect one additional package
+      description: |
+        Creates an offer owned by the authenticated student. The service attempts
+        matching during creation. Read the offer to get its current status and
+        match ID.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/SelectCarrier'
+      responses:
+        '201':
+          description: Offer created or the original creation result replayed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpOfferCreated'
+              example:
+                offerId: 35593a40-8c78-48d6-957b-b1f8054e4edc
+        '400':
+          $ref: '#/components/responses/InvalidCreation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudentNotEligible'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+
+  /v1/help-offers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Help offers]
+      operationId: getHelpOffer
+      summary: Get the caller's help offer
+      description: Only the helper who created the record can read it.
+      responses:
+        '200':
+          description: Current offer state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpOffer'
+              examples:
+                open:
+                  value:
+                    offerId: 35593a40-8c78-48d6-957b-b1f8054e4edc
+                    carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+                    status: OPEN
+                    matchId: null
+                matched:
+                  value:
+                    offerId: 35593a40-8c78-48d6-957b-b1f8054e4edc
+                    carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+                    status: MATCHED
+                    matchId: 2f6ed9ea-0d72-4eb7-9052-124c4bd3f04c
+        '400':
+          $ref: '#/components/responses/InvalidId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/matches/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Matches]
+      operationId: getMatch
+      summary: Get a match as one of its participants
+      description: The API derives the caller's role from the match and authenticated identity.
+      responses:
+        '200':
+          description: Match details for the authenticated participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Match'
+              examples:
+                requester:
+                  value:
+                    matchId: 2f6ed9ea-0d72-4eb7-9052-124c4bd3f04c
+                    carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+                    status: MATCHED
+                    viewerRole: REQUESTER
+                helper:
+                  value:
+                    matchId: 2f6ed9ea-0d72-4eb7-9052-124c4bd3f04c
+                    carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+                    status: MATCHED
+                    viewerRole: HELPER
+        '400':
+          $ref: '#/components/responses/InvalidId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Access token for the authenticated student.
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      description: Identifier of the resource being read.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Generate a new key per create action and reuse it for retries. Keys are
+        scoped to the authenticated student and create operation. While a key is
+        retained, a replay with the same carrier returns the original 201 and
+        resource ID, including when requests arrive concurrently. Reusing that
+        key with a different carrier returns 409. The retention window is an
+        open implementation decision.
+      schema:
+        type: string
+        format: uuid
+      example: 0b256054-a79f-4cb8-ae21-7b8a870996cd
+  requestBodies:
+    SelectCarrier:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CarrierSelection'
+          example:
+            carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
+  responses:
+    InvalidCreation:
+      description: Invalid body or idempotency key, or the carrier is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            invalidRequest:
+              value:
+                code: INVALID_REQUEST
+                requestId: req_123
+            unavailableCarrier:
+              value:
+                code: CARRIER_UNAVAILABLE
+                requestId: req_124
+    InvalidId:
+      description: The path ID is not a valid UUID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: INVALID_REQUEST
+            requestId: req_123
+    Unauthorized:
+      description: The access token is missing or invalid.
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: UNAUTHORIZED
+            requestId: req_123
+    StudentNotEligible:
+      description: The caller is not eligible to create requests or offers.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: STUDENT_NOT_ELIGIBLE
+            requestId: req_123
+    NotFound:
+      description: The resource does not exist or the caller is not allowed to read it.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: NOT_FOUND
+            requestId: req_123
+    IdempotencyConflict:
+      description: The same idempotency key was used for a different carrier in this operation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: IDEMPOTENCY_KEY_REUSED
+            requestId: req_123
+  schemas:
+    CarrierSelection:
+      type: object
+      required: [carrierId]
+      additionalProperties: false
+      properties:
+        carrierId:
+          type: string
+          format: uuid
+    Carrier:
+      type: object
+      required: [carrierId, name]
+      properties:
+        carrierId:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PickupRequestCreated:
+      type: object
+      required: [requestId]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+    HelpOfferCreated:
+      type: object
+      required: [offerId]
+      properties:
+        offerId:
+          type: string
+          format: uuid
+    EntryState:
+      type: object
+      required: [carrierId, status, matchId]
+      properties:
+        carrierId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [OPEN, MATCHED]
+        matchId:
+          type: [string, 'null']
+          format: uuid
+          description: Null while the entry is open. Both matched entries carry the same ID.
+      if:
+        properties:
+          status:
+            const: MATCHED
+      then:
+        properties:
+          matchId:
+            type: string
+      else:
+        properties:
+          matchId:
+            type: 'null'
+    PickupRequest:
+      allOf:
+        - $ref: '#/components/schemas/PickupRequestCreated'
+        - $ref: '#/components/schemas/EntryState'
+    HelpOffer:
+      allOf:
+        - $ref: '#/components/schemas/HelpOfferCreated'
+        - $ref: '#/components/schemas/EntryState'
+    Match:
+      type: object
+      required: [matchId, carrierId, status, viewerRole]
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        carrierId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [MATCHED]
+        viewerRole:
+          type: string
+          enum: [REQUESTER, HELPER]
+    ApiError:
+      type: object
+      required: [code, requestId]
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code.
+        requestId:
+          type: string
+          description: Correlation ID for the HTTP request.
