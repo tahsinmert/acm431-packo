@@ -6,3 +6,9 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+.gradle/
+.idea/
+**/build/
+local.properties
+*.iml

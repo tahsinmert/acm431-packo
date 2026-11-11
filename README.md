@@ -2,19 +2,21 @@
   <img src="assets/kargoroo-logo.png" alt="Kargoroo logo" width="400">
 </p>
 
-# Kargoroo
+# Packo
+
+[Android preview setup](app/README.md) · [Technical documentation (Turkish, PDF)](docs/Packo-Yazilim-Teknik-Dokumani.pdf)
 
 **Peer-to-peer package pickup for university students.**
 
-Kargoroo is a mobile app concept that connects a student who cannot collect a package with a student who can collect it on their behalf. The two students coordinate an in-person handover and confirm receipt with a QR code.
+Packo is a mobile app concept that connects a student who cannot collect a package with a student who can collect it on their behalf. The two students coordinate an in-person handover and confirm receipt with a QR code.
 
-**Project stage:** Design prototypes and product planning. Mobile app development has yet to begin.
+**Project stage:** Android UI preview and API planning. See the [Android setup and preview scope](app/README.md).
 
 [Product overview](#product-overview) · [Pickup workflow](#pickup-workflow) · [Handover verification](#handover-verification) · [Conceptual data model](#conceptual-data-model) · [Development plan](#development-plan) · [Working as a team](#working-as-a-team)
 
 ## Product overview
 
-Classes, work, and limited pickup hours can make it difficult to collect a package on time. Students already ask in group chats whether someone is visiting the same carrier and can collect an additional package. Those conversations leave each pair to work out what to share, where to meet, and how to confirm receipt. Kargoroo gives each pickup a shared record from the initial request to the handover.
+Classes, work, and limited pickup hours can make it difficult to collect a package on time. Students already ask in group chats whether someone is visiting the same carrier and can collect an additional package. Those conversations leave each pair to work out what to share, where to meet, and how to confirm receipt. Packo gives each pickup a shared record from the initial request to the handover.
 
 | Participant | Responsibility |
 | --- | --- |
@@ -26,7 +28,7 @@ For example, a student with a class during pickup hours can request help from an
 
 ## Pickup workflow
 
-The design starts with two actions: requesting a pickup and offering to help. Kargoroo matches the requester and helper automatically when they select the same carrier. Once matched, the requester shares the tracking number and any pickup code needed for collection with the helper.
+The design starts with two actions: requesting a pickup and offering to help. Packo matches the requester and helper automatically when they select the same carrier. Once matched, the requester shares the tracking number and any pickup code needed for collection with the helper.
 
 ```mermaid
 flowchart TD
@@ -60,7 +62,7 @@ At the meeting, the helper displays a unique QR code for the handover. The reque
 sequenceDiagram
     participant H as Helper
     participant R as Requester
-    participant K as Kargoroo
+    participant K as Packo
 
     H->>R: Hand over the package
     H->>K: Open the handover QR code
@@ -70,7 +72,7 @@ sequenceDiagram
     K-->>R: Show the transaction as Delivered
 ```
 
-The carrier's pickup code is used at collection. The Kargoroo QR code is used between the two students at handover. The team still needs to decide how to bind the QR code to a transaction, when it expires, how repeated scans are handled, and how a requester can confirm receipt when scanning is unavailable.
+The carrier's pickup code is used at collection. The Packo QR code is used between the two students at handover. The team still needs to decide how to bind the QR code to a transaction, when it expires, how repeated scans are handled, and how a requester can confirm receipt when scanning is unavailable.
 
 ## Conceptual data model
 
@@ -165,4 +167,4 @@ On GitHub, open a PR targeting `main`, use the PR template to describe how you c
 
 ## License
 
-Kargoroo is licensed under the [MIT License](LICENSE).
+Packo is licensed under the [MIT License](LICENSE).
