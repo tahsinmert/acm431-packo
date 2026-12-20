@@ -161,6 +161,7 @@ On GitHub, open a PR targeting `main`, use the PR template to describe how you c
 | Resource | Where to go |
 | --- | --- |
 | Product decisions and the original design presentation | [Product brief](docs/product-brief.md) |
+| Backend (Ktor + PostgreSQL), run and test instructions | [Backend README](backend/README.md) |
 | Work planning, suggestions, and project questions | [Issues](https://github.com/tahsinmert/acm431-kargoroo/issues) and [support](SUPPORT.md) |
 | Contribution process and community expectations | [Contributing](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md) |
 | Accessibility feedback and private vulnerability reports | [Accessibility](ACCESSIBILITY.md) and [security policy](SECURITY.md) |
