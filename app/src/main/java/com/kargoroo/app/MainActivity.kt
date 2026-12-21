@@ -61,7 +61,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,14 +95,40 @@ private const val MascotLoopMillis = 1050
 
 @Composable
 private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
-    var screen by rememberSaveable { mutableStateOf(initialScreen) }
+    var screen by remember { mutableStateOf(initialScreen) }
     var pickupRole by rememberSaveable { mutableStateOf(Screen.Request) }
     var notice by remember { mutableStateOf<String?>(null) }
+    val api = remember { PackoApi() }
+    val scope = rememberCoroutineScope()
+    var token by remember { mutableStateOf<String?>(null) }
+    var loggingIn by remember { mutableStateOf(false) }
     val navigate: (Screen) -> Unit = { screen = it }
+    val onLogin: (String, String) -> Unit = { studentNumber, password ->
+        if (!loggingIn) {
+            loggingIn = true
+            scope.launch {
+                try {
+                    val accessToken = api.login(studentNumber, password)
+                    if (screen == Screen.Login) {
+                        token = accessToken
+                        navigate(Screen.Menu)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (screen == Screen.Login) {
+                        notice = "Login failed. Please try again."
+                    }
+                } finally {
+                    loggingIn = false
+                }
+            }
+        }
+    }
     BackHandler(screen != Screen.Welcome) {
         screen = when (screen) {
             Screen.Login, Screen.SignUp -> Screen.Welcome
-            Screen.Menu -> Screen.Welcome
+            Screen.Menu -> { token = null; Screen.Welcome }
             Screen.Request, Screen.Offer -> Screen.Menu
             Screen.Match -> pickupRole
             Screen.EnterDetails, Screen.PackageDetails -> Screen.Match
@@ -132,17 +159,15 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                         with(frame) {
                             when (shown) {
                                 Screen.Welcome -> Welcome(navigate)
-                                Screen.Login -> Account(false, navigate) { notice = it }
-                                Screen.SignUp -> Account(true, navigate) { notice = it }
+                                Screen.Login -> Account(false, navigate, loggingIn, onLogin) { notice = it }
+                                Screen.SignUp -> Account(true, navigate, loggingIn, onLogin) { notice = it }
                                 Screen.Menu -> Menu(navigate) { notice = it }
-                                Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, {
-                                    pickupRole = shown
-                                    navigate(Screen.Match)
-                                }) { notice = it }
+                                Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, api, token) { notice = it }
                                 Screen.Match -> Match(navigate, {
                                     navigate(if (pickupRole == Screen.Offer) Screen.PackageDetails else Screen.EnterDetails)
                                 }) { notice = it }
                                 Screen.EnterDetails, Screen.PackageDetails ->
+
                                     Details(shown == Screen.EnterDetails, navigate) { notice = it }
                             }
                         }
@@ -283,7 +308,7 @@ private fun Frame.Welcome(navigate: (Screen) -> Unit) {
 }
 
 @Composable
-private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn: Boolean, onLogin: (String, String) -> Unit, notice: (String) -> Unit) {
     val labels = if (signUp) listOf("Name", "Surname", "Student Mail", "Student Number", "Password")
         else listOf("Student Number", "Password")
     val fields = remember { mutableStateListOf(*Array(labels.size) { "" }) }
@@ -295,8 +320,13 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, notice: (
     if (signUp) Art(R.drawable.signup_mascot, 142, 168, 128, 98)
     else Art(R.drawable.login_mascot, 117, 216, 178, 104)
     Action(if (signUp) "Sign Up" else "Log In", if (signUp) 690 else 589, shadow = signUp) {
-        if (fields.all { it.isNotBlank() }) navigate(Screen.Menu)
-        else notice("Please complete all fields. Use sample data in this preview.")
+        if (fields.any { it.isBlank() }) {
+            notice("Please complete all fields.")
+        } else if (signUp) {
+            notice("Registration is not connected yet.")
+        } else if (!loggingIn) {
+            onLogin(fields[0], fields[1])
+        }
     }
     if (!signUp) Link("Forgot your password?", 676, Gray) {
         notice("Password recovery will be connected when authentication is available.")
@@ -353,16 +383,48 @@ private fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
 
 @Composable
 private fun Frame.Pickup(
-    offer: Boolean, navigate: (Screen) -> Unit, match: () -> Unit, notice: (String) -> Unit,
+    offer: Boolean, navigate: (Screen) -> Unit, api: PackoApi, token: String?, notice: (String) -> Unit,
 ) {
-    var carrier by rememberSaveable { mutableStateOf("") }
+    var carriers by remember(token) { mutableStateOf<List<Carrier>>(emptyList()) }
+    var carrierId by remember(token) { mutableStateOf("") }
+    var loading by remember(token) { mutableStateOf(token != null) }
+    var loadError by remember(token) { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
+
+    LaunchedEffect(token, retry) {
+        if (token == null) return@LaunchedEffect
+        loading = true
+        loadError = false
+        try {
+            carriers = api.carriers(token)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            loadError = true
+        } finally {
+            loading = false
+        }
+    }
+    val carrier = carriers.firstOrNull { it.carrierId == carrierId }?.name.orEmpty()
     var expanded by remember { mutableStateOf(false) }
     Label(if (offer) "I can pick up an\nadditional package" else "I need someone to\npick up my package",
         49, if (offer) 170 else 135, 314, 30, center = true)
-    Box(card(76, if (offer) 412 else 368, 260, 58).clickable { expanded = true }) {
+    Box(card(76, if (offer) 412 else 368, 260, 58).clickable {
+            if (token == null) {
+                navigate(Screen.Login)
+            } else if (!loading) {
+                if (loadError || carriers.isEmpty()) retry++
+                else expanded = true
+            }
+        }) {
         Row(Modifier.fillMaxSize().padding(horizontal = (13 * scale).dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(carrier.ifEmpty { "Delivery Company Name" }, color = Blue, fontWeight = FontWeight.Light,
+            Text(when {
+                    loading -> "Loading..."
+                    loadError -> "Tap to retry"
+                    carriers.isEmpty() && token != null -> "No companies - refresh"
+                    else -> carrier.ifEmpty { "Delivery Company Name" }
+                }, color = Blue, fontWeight = FontWeight.Light,
                 fontSize = (16 * scale).sp)
             Text("⌄", color = Blue, fontSize = (22 * scale).sp, fontWeight = FontWeight.Bold)
         }
@@ -372,14 +434,19 @@ private fun Frame.Pickup(
             containerColor = White,
             shape = RoundedCornerShape(13.dp),
         ) {
-            listOf("Yurtiçi Kargo", "DHL", "Trendyol Express", "Aras Kargo", "Sürat Kargo", "HepsiJet", "PTT Kargo")
-                .forEach { name ->
-                    DropdownMenuItem(text = { Text(name) }, onClick = { carrier = name; expanded = false })
-                }
+            carriers.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(item.name) },
+                    onClick = {
+                        carrierId = item.carrierId
+                        expanded = false
+                    }
+                )
+            }
         }
     }
     Action("Continue", if (offer) 618 else 561) {
-        if (carrier.isNotEmpty()) match() else notice("Select a delivery company.")
+        if (carrierId.isNotEmpty()) notice("Carrier selected. Submission is not connected yet.") else notice("Select a delivery company.")
     }
     if (offer) Art(R.drawable.offer_mascot, 236, 722, 200, 175, mirror = true)
     else Art(R.drawable.request_mascot, 206, 701, 224, 197, mirror = true)
