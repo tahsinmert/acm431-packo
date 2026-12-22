@@ -7,6 +7,9 @@ import com.kargoroo.api.http.carrierRoutes
 import com.kargoroo.api.http.configureErrorHandling
 import com.kargoroo.api.http.entryRoutes
 import com.kargoroo.api.http.matchRoutes
+import com.kargoroo.api.http.pickupDetailsRoutes
+import com.kargoroo.api.security.DetailsCipher
+import com.kargoroo.api.service.PickupDetailsService
 import com.kargoroo.api.security.PasswordHasher
 import com.kargoroo.api.security.TokenService
 import com.kargoroo.api.security.configureSecurity
@@ -68,6 +71,9 @@ fun Application.module(config: AppConfig, dataSource: DataSource) {
     configureSecurity(tokens)
 
     val entryService = EntryService(db, config)
+    val pickupDetailsService = PickupDetailsService(
+        db, DetailsCipher(config.pickupDetailsKey)
+    )
 
     routing {
         // Sunucunun ayakta olup olmadığını görmek için. Token istemez.
@@ -88,6 +94,7 @@ fun Application.module(config: AppConfig, dataSource: DataSource) {
                 entryRoutes(EntryKind.REQUEST, "/pickup-requests", entryService)
                 entryRoutes(EntryKind.OFFER, "/help-offers", entryService)
                 matchRoutes(entryService)
+                pickupDetailsRoutes(pickupDetailsService)
             }
         }
     }
