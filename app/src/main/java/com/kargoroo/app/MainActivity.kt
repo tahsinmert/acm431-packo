@@ -87,7 +87,14 @@ private val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
 private fun Modifier.mirror() = scale(scaleX = -1f, scaleY = 1f)
 
-private enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Match, EnterDetails, PackageDetails }
+private enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails }
+
+private data class PickupSubmission(
+    val offer: Boolean,
+    val carrierId: String,
+    val key: String,
+    val entryId: String? = null
+)
 
 private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp)
 private const val EntryFadeMillis = 240
@@ -102,7 +109,77 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf<String?>(null) }
     var loggingIn by remember { mutableStateOf(false) }
-    val navigate: (Screen) -> Unit = { screen = it }
+    var submission by remember(token) {
+        mutableStateOf<PickupSubmission?>(null)
+    }
+    var submitting by remember { mutableStateOf(false) }
+    var currentMatch by remember(token) {
+        mutableStateOf<PickupMatch?>(null)
+    }
+    var pollMessage by remember {
+        mutableStateOf("Searching for a match...")
+    }
+    var pollRetry by remember { mutableStateOf(0) }
+
+    val navigate: (Screen) -> Unit = {
+        if (!submitting) {
+            val operation = submission
+            screen = if (it == Screen.Request || it == Screen.Offer) {
+                when {
+                    operation?.entryId != null -> Screen.Waiting
+                    operation != null -> if (operation.offer) Screen.Offer else Screen.Request
+                    else -> it
+                }
+            } else it
+        }
+    }
+
+    val onSubmit: (Boolean, String) -> Unit = submit@{ offer, carrierId ->
+        val sessionToken = token
+        if (sessionToken == null) {
+            navigate(Screen.Login)
+            return@submit
+        }
+        if (submitting) return@submit
+
+        val previous = submission
+        if (previous != null &&
+            (previous.offer != offer || previous.carrierId != carrierId)
+        ) {
+            notice = "Finish your current pickup operation first."
+            return@submit
+        }
+
+        if (previous?.entryId != null) {
+            notice = "Your pickup operation has already been created."
+            return@submit
+        }
+
+        val operation = previous ?: PickupSubmission(
+            offer, carrierId, java.util.UUID.randomUUID().toString()
+        )
+
+        submission = operation
+        submitting = true
+
+        scope.launch {
+            try {
+                val id = api.createEntry(
+                    sessionToken, offer, carrierId, operation.key
+                )
+                submission = operation.copy(entryId = id)
+                pickupRole = if (offer) Screen.Offer else Screen.Request
+                currentMatch = null
+                screen = Screen.Waiting
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notice = "Submission failed. Please retry."
+            } finally {
+                submitting = false
+            }
+        }
+    }
     val onLogin: (String, String) -> Unit = { studentNumber, password ->
         if (!loggingIn) {
             loggingIn = true
@@ -125,12 +202,71 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
             }
         }
     }
+    LaunchedEffect(screen, token, submission?.entryId, pollRetry) {
+        if (screen != Screen.Waiting) return@LaunchedEffect
+        val sessionToken = token ?: return@LaunchedEffect
+        val operation = submission ?: return@LaunchedEffect
+        val id = operation.entryId ?: return@LaunchedEffect
+
+        var failures = 0
+        pollMessage = "Searching for a match..."
+
+        while (true) {
+            try {
+                val status = api.getEntryStatus(
+                    sessionToken, operation.offer, id
+                )
+
+                if (status.status == "CANCELLED") {
+                    submission = null
+                    currentMatch = null
+                    notice = "This pickup operation has been cancelled."
+                    screen = Screen.Menu
+                    return@LaunchedEffect
+                }
+
+                if (status.status == "MATCHED") {
+                    val matchId = status.matchId
+                        ?: error("Missing match ID")
+                    val match = api.getMatch(sessionToken, matchId)
+
+                    if (match.viewerRole != "REQUESTER" &&
+                        match.viewerRole != "HELPER") {
+                        error("Invalid match role")
+                    }
+
+                    currentMatch = match
+                    screen = Screen.Match
+                    return@LaunchedEffect
+                }
+
+                pollMessage = "Waiting for a match..."
+                failures = 0
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failures++
+
+                if (failures >= 3) {
+                    pollMessage = "Connection interrupted. Tap Check now."
+                    return@LaunchedEffect
+                }
+
+                pollMessage = "Connection interrupted. Retrying..."
+            }
+
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+
     BackHandler(screen != Screen.Welcome) {
+        if (submitting) return@BackHandler
         screen = when (screen) {
             Screen.Login, Screen.SignUp -> Screen.Welcome
             Screen.Menu -> { token = null; Screen.Welcome }
             Screen.Request, Screen.Offer -> Screen.Menu
-            Screen.Match -> pickupRole
+            Screen.Waiting, Screen.Match -> Screen.Menu
             Screen.EnterDetails, Screen.PackageDetails -> Screen.Match
             Screen.Welcome -> Screen.Welcome
         }
@@ -162,9 +298,18 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                                 Screen.Login -> Account(false, navigate, loggingIn, onLogin) { notice = it }
                                 Screen.SignUp -> Account(true, navigate, loggingIn, onLogin) { notice = it }
                                 Screen.Menu -> Menu(navigate) { notice = it }
-                                Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, api, token) { notice = it }
-                                Screen.Match -> Match(navigate, {
-                                    navigate(if (pickupRole == Screen.Offer) Screen.PackageDetails else Screen.EnterDetails)
+                                Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, api, token,
+                                    submission, submitting, onSubmit) { notice = it }
+                                Screen.Waiting -> Waiting(
+                                    pollMessage, navigate,
+                                    { pollRetry++ }
+                                )
+                                Screen.Match -> Match(navigate, currentMatch, {
+                                    when (currentMatch?.viewerRole) {
+                                        "REQUESTER" -> navigate(Screen.EnterDetails)
+                                        "HELPER" -> navigate(Screen.PackageDetails)
+                                        else -> notice = "Match information unavailable."
+                                    }
                                 }) { notice = it }
                                 Screen.EnterDetails, Screen.PackageDetails ->
 
@@ -383,10 +528,15 @@ private fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
 
 @Composable
 private fun Frame.Pickup(
-    offer: Boolean, navigate: (Screen) -> Unit, api: PackoApi, token: String?, notice: (String) -> Unit,
+    offer: Boolean, navigate: (Screen) -> Unit, api: PackoApi, token: String?,
+    submission: PickupSubmission?, submitting: Boolean,
+    onSubmit: (Boolean, String) -> Unit,
+    notice: (String) -> Unit,
 ) {
     var carriers by remember(token) { mutableStateOf<List<Carrier>>(emptyList()) }
-    var carrierId by remember(token) { mutableStateOf("") }
+    var carrierId by remember(token, submission?.carrierId, offer) {
+        mutableStateOf(submission?.takeIf { it.offer == offer }?.carrierId.orEmpty())
+    }
     var loading by remember(token) { mutableStateOf(token != null) }
     var loadError by remember(token) { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
@@ -412,7 +562,7 @@ private fun Frame.Pickup(
     Box(card(76, if (offer) 412 else 368, 260, 58).clickable {
             if (token == null) {
                 navigate(Screen.Login)
-            } else if (!loading) {
+            } else if (!loading && !submitting && submission == null) {
                 if (loadError || carriers.isEmpty()) retry++
                 else expanded = true
             }
@@ -445,8 +595,14 @@ private fun Frame.Pickup(
             }
         }
     }
-    Action("Continue", if (offer) 618 else 561) {
-        if (carrierId.isNotEmpty()) notice("Carrier selected. Submission is not connected yet.") else notice("Select a delivery company.")
+    Action(if (submitting) "Submitting..." else "Continue", if (offer) 618 else 561) {
+        if (token == null) {
+            navigate(Screen.Login)
+        } else if (carrierId.isEmpty()) {
+            notice("Select a delivery company.")
+        } else if (!submitting) {
+            onSubmit(offer, carrierId)
+        }
     }
     if (offer) Art(R.drawable.offer_mascot, 236, 722, 200, 175, mirror = true)
     else Art(R.drawable.request_mascot, 206, 701, 224, 197, mirror = true)
@@ -454,13 +610,38 @@ private fun Frame.Pickup(
 }
 
 @Composable
-private fun Frame.Match(navigate: (Screen) -> Unit, next: () -> Unit, notice: (String) -> Unit) {
+private fun Frame.Waiting(
+    message: String,
+    navigate: (Screen) -> Unit,
+    retry: () -> Unit
+) {
+    Label("Finding a match", 40, 135, 332, 30, center = true)
+    Art(R.drawable.match_mascots, 23, 264, 365, 188)
+    Label(message, 40, 520, 332, 20, center = true)
+    Action("Check now", 690, action = retry)
+    Link("Back to menu", 778) { navigate(Screen.Menu) }
+}
+
+@Composable
+private fun Frame.Match(
+    navigate: (Screen) -> Unit,
+    match: PickupMatch?,
+    next: () -> Unit,
+    notice: (String) -> Unit
+) {
     Label("It’s a Match", 50, 132, 313, 30, center = true)
     Art(R.drawable.match_mascots, 23, 264, 365, 188)
-    Label("You Matched With", 40, 532, 332, 20, Gray, FontWeight.Medium, center = true)
-    Label("msjus", 40, 572, 332, 48, center = true)
-    Action("Continue", 710, action = next)
-    Link("Cancel this match.", 778) { navigate(Screen.Menu) }
+    Label("Your role", 40, 532, 332, 20, Gray, FontWeight.Medium, center = true)
+    Label(when (match?.viewerRole) {
+        "REQUESTER" -> "Requester"
+        "HELPER" -> "Helper"
+        else -> "Unavailable"
+    }, 40, 572, 332, 36, center = true)
+    Action("Continue", 710) {
+        if (match?.status == "MATCHED") next()
+        else notice("This match is not active.")
+    }
+    Link("Back to menu", 778) { navigate(Screen.Menu) }
     Navigation(navigate, notice)
 }
 
@@ -481,17 +662,17 @@ private fun Frame.Details(editing: Boolean, navigate: (Screen) -> Unit, notice: 
         }
     } else {
         Label("Package Details", 50, 76, 313, 30, center = true)
-        Label("Sudhs shared their details with you", 40, 144, 332, 15, Gray, FontWeight.Light, center = true)
+        Label("Pickup details connection is pending.", 40, 144, 332, 15, Gray, FontWeight.Light, center = true)
         Box(card(48, 264, 316, 390))
-        listOf("Pick Up Code" to "19875", "Tracking Code" to "TR12345789",
-            "Notes" to "Medium size package").forEachIndexed { index, (title, value) ->
+        listOf("Pick Up Code" to "Not available yet", "Tracking Code" to "Not available yet",
+            "Notes" to "Not available yet").forEachIndexed { index, (title, value) ->
             val y = 314 + index * 115
             Label(title, 78, y, 260, 20, weight = FontWeight.Black)
             Label(value, 78, y + 35, 260, 19, Color.Black, FontWeight.Light)
         }
         Action("Got It", 690) { notice("Photo capture is outside this UI preview.") }
     }
-    Link("Cancel this match.", 808) { navigate(Screen.Menu) }
+    Link("Back to menu", 808) { navigate(Screen.Menu) }
     Navigation(navigate, notice)
 }
 
