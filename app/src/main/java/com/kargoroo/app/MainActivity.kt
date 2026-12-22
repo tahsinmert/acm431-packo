@@ -313,7 +313,10 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                                 }) { notice = it }
                                 Screen.EnterDetails, Screen.PackageDetails ->
 
-                                    Details(shown == Screen.EnterDetails, navigate) { notice = it }
+                                    Details(
+                                        shown == Screen.EnterDetails,
+                                        navigate, api, token, currentMatch
+                                    ) { notice = it }
                             }
                         }
                     }
@@ -646,35 +649,182 @@ private fun Frame.Match(
 }
 
 @Composable
-private fun Frame.Details(editing: Boolean, navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+private fun Frame.Details(
+    editing: Boolean,
+    navigate: (Screen) -> Unit,
+    api: PackoApi,
+    token: String?,
+    match: PickupMatch?,
+    notice: (String) -> Unit
+) {
+    val matchId = match?.matchId
+    val scope = rememberCoroutineScope()
+
+    var details by remember(token, matchId) {
+        mutableStateOf<PickupDetails?>(null)
+    }
+    var pickupCode by remember(token, matchId) { mutableStateOf("") }
+    var trackingCode by remember(token, matchId) { mutableStateOf("") }
+    var notes by remember(token, matchId) { mutableStateOf("") }
+    var loading by remember(token, matchId) { mutableStateOf(true) }
+    var saving by remember(token, matchId) { mutableStateOf(false) }
+    var loadFailed by remember(token, matchId) { mutableStateOf(false) }
+    var retry by remember(token, matchId) { mutableStateOf(0) }
+
+    val allowed = match?.status == "MATCHED" &&
+        match.viewerRole == (if (editing) "REQUESTER" else "HELPER")
+
+    LaunchedEffect(token, matchId, retry, allowed) {
+        if (token == null || matchId == null || !allowed) {
+            loading = false
+        } else {
+            loading = true
+            loadFailed = false
+            details = null
+            try {
+                val result = api.getPickupDetails(token, matchId)
+                details = result
+                if (editing) {
+                    trackingCode = result?.trackingCode.orEmpty()
+                    pickupCode = result?.pickupCode.orEmpty()
+                    notes = result?.notes.orEmpty()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                loadFailed = true
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     if (editing) {
-        var pickupCode by remember { mutableStateOf("") }
-        var trackingCode by remember { mutableStateOf("") }
-        var notes by remember { mutableStateOf("") }
         Label("Enter Details", 35, 132, 342, 30, center = true)
-        Label("These details will be sent to your match", 35, 186, 342, 15, Gray, FontWeight.Light, center = true)
-        Field("Pick up Code", 289, pickupCode) { pickupCode = it }
-        Field("Tracking Code", 380, trackingCode) { trackingCode = it }
-        Field("Notes (Optional)", 471, notes) { notes = it }
-        Action("Send Details", 624) {
-            if (trackingCode.isBlank()) notice("Enter a tracking code.")
-            else notice("Details completed for this preview. The API connection is pending.")
+        Label(
+            when {
+                !allowed || token == null -> "Match unavailable"
+                loading -> "Loading details..."
+                loadFailed -> "Unable to load details"
+                else -> "These details will be sent to your match"
+            },
+            35, 186, 342, 15, Gray, FontWeight.Light, center = true
+        )
+
+        Field("Pick up Code", 289, pickupCode) {
+            if (!loading && !saving && !loadFailed && allowed)
+                pickupCode = it.take(128)
+        }
+        Field("Tracking Code", 380, trackingCode) {
+            if (!loading && !saving && !loadFailed && allowed)
+                trackingCode = it.take(128)
+        }
+        Field("Notes (Optional)", 471, notes) {
+            if (!loading && !saving && !loadFailed && allowed)
+                notes = it.take(500)
+        }
+
+        Action(
+            when {
+                saving -> "Sending..."
+                loading -> "Loading..."
+                loadFailed -> "Retry"
+                else -> "Send Details"
+            }, 624
+        ) {
+            when {
+                !allowed || token == null || matchId == null ->
+                    notice("Match information unavailable.")
+                loading || saving -> Unit
+                loadFailed -> retry++
+                trackingCode.isBlank() || pickupCode.isBlank() ->
+                    notice("Enter both pickup and tracking codes.")
+                else -> {
+                    saving = true
+                    val submitted = PickupDetails(
+                        trackingCode.trim(),
+                        pickupCode.trim(),
+                        notes.trim().ifEmpty { null }
+                    )
+                    scope.launch {
+                        try {
+                            details = api.savePickupDetails(
+                                token, matchId, submitted
+                            )
+                            notice("Pickup details sent successfully.")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            notice("Unable to save details. Please try again.")
+                        } finally {
+                            saving = false
+                        }
+                    }
+                }
+            }
         }
     } else {
         Label("Package Details", 50, 76, 313, 30, center = true)
-        Label("Pickup details connection is pending.", 40, 144, 332, 15, Gray, FontWeight.Light, center = true)
-        Box(card(48, 264, 316, 390))
-        listOf("Pick Up Code" to "Not available yet", "Tracking Code" to "Not available yet",
-            "Notes" to "Not available yet").forEachIndexed { index, (title, value) ->
-            val y = 314 + index * 115
-            Label(title, 78, y, 260, 20, weight = FontWeight.Black)
-            Label(value, 78, y + 35, 260, 19, Color.Black, FontWeight.Light)
+        Label(
+            when {
+                !allowed || token == null -> "Match unavailable"
+                loading -> "Loading package details..."
+                loadFailed -> "Unable to load details"
+                details == null -> "Waiting for the requester to share details"
+                else -> "Your match shared these details"
+            },
+            40, 144, 332, 15, Gray, FontWeight.Light, center = true
+        )
+
+        Column(
+            card(48, 264, 316, 390)
+                .verticalScroll(rememberScrollState())
+                .padding((28 * scale).dp),
+            verticalArrangement = Arrangement.spacedBy((22 * scale).dp)
+        ) {
+            listOf(
+                "Pick Up Code" to details?.pickupCode,
+                "Tracking Code" to details?.trackingCode,
+                "Notes" to details?.notes
+            ).forEach { (title, value) ->
+                Column {
+                    Text(
+                        title,
+                        color = Blue,
+                        fontWeight = FontWeight.Black,
+                        fontSize = (20 * scale).sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        value ?: if (details != null) "No notes" else "Not available yet",
+                        color = Color.Black,
+                        fontSize = (19 * scale).sp
+                    )
+                }
+            }
         }
-        Action("Got It", 690) { notice("Photo capture is outside this UI preview.") }
+
+        Action(
+            if (loading) "Loading..."
+            else if (details == null) "Check Again"
+            else "Got It",
+            690
+        ) {
+            if (!loading) {
+                if (details == null) retry++
+                else navigate(Screen.Menu)
+            }
+        }
+
+        if (details != null) {
+            Link("Refresh details", 762) { retry++ }
+        }
     }
+
     Link("Back to menu", 808) { navigate(Screen.Menu) }
     Navigation(navigate, notice)
 }
+
 
 @Preview(widthDp = 412, heightDp = 917, showBackground = true)
 @Composable
