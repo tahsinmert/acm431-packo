@@ -23,6 +23,15 @@ data class PickupMatch(
     val viewerRole: String
 )
 
+data class PickupDetails(
+    val trackingCode: String,
+    val pickupCode: String,
+    val notes: String? = null
+)
+
+class PackoApiException(val statusCode: Int) :
+    RuntimeException("API error: $statusCode")
+
 class PackoApi {
 
     private val baseUrl = "http://10.0.2.2:8080"
@@ -113,6 +122,44 @@ class PackoApi {
         )
     }
 
+    suspend fun savePickupDetails(
+        token: String,
+        matchId: String,
+        details: PickupDetails
+    ): PickupDetails {
+        val body = JSONObject()
+            .put("trackingCode", details.trackingCode)
+            .put("pickupCode", details.pickupCode)
+            .put("notes", details.notes ?: JSONObject.NULL)
+
+        return parsePickupDetails(
+            request("PUT", "/v1/matches/$matchId/pickup-details", token, body)
+        )
+    }
+
+    suspend fun getPickupDetails(
+        token: String,
+        matchId: String
+    ): PickupDetails? {
+        return try {
+            parsePickupDetails(
+                request("GET", "/v1/matches/$matchId/pickup-details", token)
+            )
+        } catch (e: PackoApiException) {
+            if (e.statusCode == 404) null else throw e
+        }
+    }
+
+    private fun parsePickupDetails(response: String): PickupDetails {
+        val result = JSONObject(response)
+        return PickupDetails(
+            trackingCode = result.getString("trackingCode"),
+            pickupCode = result.getString("pickupCode"),
+            notes = if (result.isNull("notes")) null
+                    else result.getString("notes")
+        )
+    }
+
     private suspend fun request(
         method: String,
         path: String,
@@ -154,7 +201,7 @@ class PackoApi {
             }
 
             if (connection.responseCode !in 200..299) {
-                error("API error: ${connection.responseCode}")
+                throw PackoApiException(connection.responseCode)
             }
 
             connection.inputStream.bufferedReader().use {
