@@ -95,21 +95,29 @@ private const val MascotLoopMillis = 1050
 
 @Composable
 private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
-    var screen by remember { mutableStateOf(initialScreen) }
-    var pickupRole by rememberSaveable { mutableStateOf(Screen.Request) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    var token by remember { mutableStateOf<String?>(null) }
-    var loggingIn by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val recoveryStore = remember(context) {
         PickupRecoveryStore(context)
     }
+    // ÜYE 1 — Kayıtlı oturum varsa giriş ekranı atlanır.
+    val sessionStore = remember(context) { SessionStore(context) }
+    val saved = remember { sessionStore.load() }
+    val savedPickup = remember {
+        saved?.let { runCatching { recoveryStore.load(it.studentNumber) }.getOrNull() }
+    }
+    var screen by remember {
+        mutableStateOf(if (saved == null) initialScreen else screenAfterLogin(savedPickup))
+    }
+    var pickupRole by rememberSaveable { mutableStateOf(Screen.Request) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var token by remember { mutableStateOf(saved?.token) }
+    var loggingIn by remember { mutableStateOf(false) }
     var activeAccount by remember {
-        mutableStateOf<String?>(null)
+        mutableStateOf(saved?.studentNumber)
     }
     var submission by remember {
-        mutableStateOf<SavedPickup?>(null)
+        mutableStateOf(savedPickup)
     }
     var submitting by remember { mutableStateOf(false) }
     var currentMatch by remember {
@@ -120,13 +128,18 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
     }
     var pollRetry by remember { mutableStateOf(0) }
 
+    val endSession = {
+        sessionStore.clear()
+        token = null
+        activeAccount = null
+        submission = null
+        currentMatch = null
+    }
+
     val api = remember {
         PackoApi { expiredToken: String ->
             if (token == expiredToken) {
-                token = null
-                activeAccount = null
-                submission = null
-                currentMatch = null
+                endSession()
                 screen = Screen.Login
                 notice = "Session expired. Please log in again."
             }
@@ -281,12 +294,8 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                         submission = restored
                         currentMatch = null
                         token = accessToken
-                        screen = when {
-                            restored == null -> Screen.Menu
-                            restored.entryId != null -> Screen.Waiting
-                            restored.offer -> Screen.Offer
-                            else -> Screen.Request
-                        }
+                        sessionStore.save(Session(accessToken, studentNumber))
+                        screen = screenAfterLogin(restored)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -390,17 +399,12 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
         }
     }
 
-    BackHandler(screen != Screen.Welcome) {
+    // Oturum açıkken menüde geri tuşu çıkış yapmaz, uygulamadan çıkar.
+    BackHandler(screen != Screen.Welcome && !(screen == Screen.Menu && token != null)) {
         if (submitting) return@BackHandler
         screen = when (screen) {
             Screen.Login, Screen.SignUp -> Screen.Welcome
-            Screen.Menu -> {
-                token = null
-                activeAccount = null
-                submission = null
-                currentMatch = null
-                Screen.Welcome
-            }
+            Screen.Menu -> Screen.Welcome
             Screen.Request, Screen.Offer -> Screen.Menu
             Screen.Waiting, Screen.Match -> Screen.Menu
             Screen.EnterDetails, Screen.PackageDetails -> Screen.Match
@@ -433,7 +437,12 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                                 Screen.Welcome -> Welcome(navigate)
                                 Screen.Login -> Account(false, navigate, loggingIn, onLogin) { notice = it }
                                 Screen.SignUp -> Account(true, navigate, loggingIn, onLogin) { notice = it }
-                                Screen.Menu -> Menu(navigate) { notice = it }
+                                Screen.Menu -> Menu(navigate, {
+                                    if (!submitting) {
+                                        endSession()
+                                        screen = Screen.Welcome
+                                    }
+                                }) { notice = it }
                                 Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, api, token,
                                     submission, submitting, onSubmit) { notice = it }
                                 Screen.Waiting -> Waiting(
@@ -468,6 +477,14 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
             )
         }
     }
+}
+
+// Girişten (veya kayıtlı oturumdan) sonra yarım kalan işleme geri döner.
+private fun screenAfterLogin(pickup: SavedPickup?): Screen = when {
+    pickup == null -> Screen.Menu
+    pickup.entryId != null -> Screen.Waiting
+    pickup.offer -> Screen.Offer
+    else -> Screen.Request
 }
 
 private class Frame(val scale: Float, private val verticalScale: Float) {
@@ -631,7 +648,11 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
 }
 
 @Composable
-private fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+private fun Frame.Menu(navigate: (Screen) -> Unit, logout: () -> Unit, notice: (String) -> Unit) {
+    Box(area(300, 34, 96, 28).clickable(role = Role.Button, onClick = logout),
+        contentAlignment = Alignment.CenterEnd) {
+        Text("Log Out", color = Blue, fontSize = (15 * scale).sp)
+    }
     Label("Hi Msjus!", 25, 72, 365, 52)
     Label("What would you like to do today?", 25, 143, 360, 15, Gray, FontWeight.Light)
     Art(R.drawable.menu_mascot, 238, 196, 117, 122)
