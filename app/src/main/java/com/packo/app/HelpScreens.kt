@@ -73,24 +73,24 @@ internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, notice: (String) -> Un
 }
 
 private val Questions = listOf(
-    "What is Pako and how does it work?" to
-        "Pako is a package collection app designed for Yeditepe University students. It allows students to either request help collecting their package or help others by picking up and delivering package. Through automatic matching, guided delivery steps, and QR code verification, Pako makes package collection easier, safer, and more convenient on campus.",
-    "Who can use Pako?" to
-        "Pako is designed for Yeditepe University students who need help collecting a package or want to help others by collecting and delivering packages.",
+    "What is Packo and how does it work?" to
+        "Packo is a package collection app designed for Yeditepe University students. It allows students to either request help collecting their package or help others by picking up and delivering package. Through automatic matching, guided delivery steps, and QR code verification, Packo makes package collection easier, safer, and more convenient on campus.",
+    "Who can use Packo?" to
+        "Packo is designed for Yeditepe University students who need help collecting a package or want to help others by collecting and delivering packages.",
     "Can I both receive and deliver packages?" to
         "Yes! You can request help collecting your own package or help another student by collecting and delivering theirs.",
     "How does automatic matching work?" to
-        "Pako matches students who need help collecting packages with students who are available to pick them up from the same delivery company.",
+        "Packo matches students who need help collecting packages with students who are available to pick them up from the same delivery company.",
     "How do I request help collecting my package?" to
         "Select the option to receive a package, enter your delivery company and package details, and follow the steps provided by the app.",
     "How can I deliver a package for another student?" to
         "Select the option to help collect a package, enter your delivery details, and follow the app's instructions to complete the process.",
     "How do I communicate with the other student?" to
-        "Pako guides both students through the collection and delivery process using predefined steps, without the need for private messaging.",
+        "Packo guides both students through the collection and delivery process using predefined steps, without the need for private messaging.",
     "How will I know if my package has been collected?" to
         "The student collecting your package uploads a photo showing its barcode and tracking number. You can view the confirmation in the app.",
     "How do I know where to hand over or receive my package?" to
-        "Pako guides both students through the delivery process and helps them coordinate the handover using the app's delivery steps.",
+        "Packo guides both students through the delivery process and helps them coordinate the handover using the app's delivery steps.",
     "How is the package handover confirmed?" to
         "The student delivering the parcel taps the \"Hand Over Package\" button to generate a QR code. The package owner scans the code to confirm the handover.",
     "Why is QR code verification required?" to
@@ -112,7 +112,7 @@ internal fun Frame.Faq(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
                 .clickable(role = Role.Button) { open = if (open == index) -1 else index }) {
                 Row(Modifier.fillMaxWidth().heightIn(min = (68 * scale).dp).padding(horizontal = (15 * scale).dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(question, Modifier.weight(1f), color = Blue, fontSize = (15 * scale).sp,
+                    Text(question, Modifier.weight(1f), color = Blue, fontSize = (15 * scale).sp, letterSpacing = 0.sp,
                         fontWeight = FontWeight.Bold)
                     Image(painterResource(R.drawable.faq_chevron), null,
                         Modifier.size((14.5f * scale).dp, (9.25f * scale).dp)
