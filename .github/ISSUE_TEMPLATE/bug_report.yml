@@ -3,7 +3,7 @@ description: Report an error in the documentation or unexpected behavior in an i
 body:
   - type: markdown
     attributes:
-      value: Use the [security policy](https://github.com/tahsinmert/acm431-kargoroo/blob/main/SECURITY.md) for vulnerabilities. Remove student details, tracking numbers, package labels, and QR codes from any examples.
+      value: Use the [security policy](https://github.com/tahsinmert/acm431-packo/blob/main/SECURITY.md) for vulnerabilities. Remove student details, tracking numbers, package labels, and QR codes from any examples.
   - type: input
     id: affected-area
     attributes:

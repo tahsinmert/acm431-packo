@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/kargoroo-logo.png" alt="Kargoroo logo" width="400">
+  <img src="assets/packo-logo.png" alt="Packo logo" width="400">
 </p>
 
 # Packo
@@ -116,7 +116,7 @@ Before implementation, confirm the pickup locations that allow delegated collect
 
 ## Working as a team
 
-Everyone works from the same repository. Start each task from an updated `main`, make the change on a short-lived branch, and open a pull request back to `main`. Use [Issues](https://github.com/tahsinmert/acm431-kargoroo/issues) to assign work and link the relevant issue in the PR.
+Everyone works from the same repository. Start each task from an updated `main`, make the change on a short-lived branch, and open a pull request back to `main`. Use [Issues](https://github.com/tahsinmert/acm431-packo/issues) to assign work and link the relevant issue in the PR.
 
 ```mermaid
 flowchart LR
@@ -132,8 +132,8 @@ flowchart LR
 Accept the GitHub collaborator invitation and authenticate with your GitHub account before cloning.
 
 ```bash
-git clone https://github.com/tahsinmert/acm431-kargoroo.git
-cd acm431-kargoroo
+git clone https://github.com/tahsinmert/acm431-packo.git
+cd acm431-packo
 ```
 
 ### Start a task
@@ -162,7 +162,7 @@ On GitHub, open a PR targeting `main`, use the PR template to describe how you c
 | --- | --- |
 | Product decisions and the original design presentation | [Product brief](docs/product-brief.md) |
 | Backend (Ktor + PostgreSQL), run and test instructions | [Backend README](backend/README.md) |
-| Work planning, suggestions, and project questions | [Issues](https://github.com/tahsinmert/acm431-kargoroo/issues) and [support](SUPPORT.md) |
+| Work planning, suggestions, and project questions | [Issues](https://github.com/tahsinmert/acm431-packo/issues) and [support](SUPPORT.md) |
 | Contribution process and community expectations | [Contributing](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md) |
 | Accessibility feedback and private vulnerability reports | [Accessibility](ACCESSIBILITY.md) and [security policy](SECURITY.md) |
 

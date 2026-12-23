@@ -1,6 +1,6 @@
 openapi: 3.1.1
 info:
-  title: Kargoroo Pickup and Matching API
+  title: Packo Pickup and Matching API
   version: 0.1.0-draft
   description: |
     Draft contract for the first end-to-end flow. One student requests a pickup,

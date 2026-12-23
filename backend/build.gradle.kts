@@ -23,7 +23,7 @@ kotlin {
 }
 
 application {
-    mainClass.set("com.kargoroo.api.MainKt")
+    mainClass.set("com.packo.api.MainKt")
 }
 
 val ktorVersion = "3.2.5"

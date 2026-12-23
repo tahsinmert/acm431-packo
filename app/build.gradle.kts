@@ -17,10 +17,10 @@ val apiBaseUrl: String = providers.gradleProperty("packo.apiUrl").orNull
     ?: "http://10.0.2.2:8080"
 
 android {
-    namespace = "com.kargoroo.app"
+    namespace = "com.packo.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.kargoroo.app"
+        applicationId = "com.packo.app"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

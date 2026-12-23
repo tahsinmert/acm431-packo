@@ -1,1 +1,1 @@
-rootProject.name = "kargoroo-backend"
+rootProject.name = "packo-backend"

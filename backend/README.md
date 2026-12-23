@@ -1,7 +1,7 @@
-# Kargoroo backend
+# Packo backend
 
 Talep, teklif ve eşleşme API'si. Sözleşme: [`docs/openapi.yaml`](../docs/openapi.yaml) (0.1.0-draft).
-Veritabanı şeması: ekip dokümanındaki "Kargoroo Backend Veritabanı Şeması".
+Veritabanı şeması: ekip dokümanındaki "Packo Backend Veritabanı Şeması".
 
 **Kapsam:** firma listesi, talep, teklif, eşleşme, paket bilgileri ve geliştirme girişi.
 Fotoğraf, buluşma ve QR teslim henüz yok; bunların endpoint'leri sözleşmeye eklenince kodlanacak.
