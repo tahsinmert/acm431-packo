@@ -1,5 +1,8 @@
 package com.kargoroo.api.config
 
+import java.util.Base64
+import java.security.MessageDigest
+
 /*
  * ÜYE 1 — Ayarlar
  *
@@ -25,7 +28,15 @@ data class AppConfig(
     // Idempotency-Key kaç saat saklanacak. Bu süre ekipçe açık bir karar,
     // demo için 24 saat seçtik.
     val idempotencyHours: Long,
+    val pickupDetailsKey: ByteArray,
+    val idempotencyCleanupIntervalSeconds: Long = 3600,
 ) {
+    init {
+        require(idempotencyCleanupIntervalSeconds in 1L..86400L) {
+            "Cleanup interval must be between 1 and 86400 seconds."
+        }
+    }
+
     companion object {
         private const val DEV_SECRET = "sadece-gelistirme-icin-gizli-anahtar-degistir"
 
@@ -34,6 +45,15 @@ data class AppConfig(
             val secret = env["JWT_SECRET"] ?: if (devMode) DEV_SECRET else
                 error("JWT_SECRET tanımlı değil. Canlı ortamda zorunludur.")
             require(secret.length >= 32) { "JWT_SECRET en az 32 karakter olmalı." }
+
+            val detailsKey = env["PICKUP_DETAILS_KEY"]?.let {
+                Base64.getDecoder().decode(it)
+            } ?: if (devMode) demoDetailsKey()
+            else error("PICKUP_DETAILS_KEY is required.")
+
+            require(detailsKey.size == 32) {
+                "PICKUP_DETAILS_KEY must decode to 32 bytes."
+            }
 
             return AppConfig(
                 port = env["PORT"]?.toInt() ?: 8080,
@@ -47,10 +67,18 @@ data class AppConfig(
                 devMode = devMode,
                 seedDevData = env["SEED_DEV_DATA"]?.toBoolean() ?: devMode,
                 idempotencyHours = 24,
+                pickupDetailsKey = detailsKey,
+                idempotencyCleanupIntervalSeconds =
+                    env["IDEMPOTENCY_CLEANUP_INTERVAL_SECONDS"]?.toLong()
+                        ?: 3600,
             )
         }
 
         // Testlerde kullanılan sabit ayarlar. Veritabanı bilgisi testte ayrıca verilir.
+        private fun demoDetailsKey(): ByteArray =
+            MessageDigest.getInstance("SHA-256")
+                .digest("packo-local-demo-details-only".toByteArray())
+
         fun forTests() = AppConfig(
             port = 0,
             jdbcUrl = "",
@@ -63,6 +91,7 @@ data class AppConfig(
             devMode = true,
             seedDevData = true,
             idempotencyHours = 24,
+            pickupDetailsKey = demoDetailsKey(),
         )
     }
 }

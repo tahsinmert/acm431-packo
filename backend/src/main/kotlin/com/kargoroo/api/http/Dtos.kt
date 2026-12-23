@@ -67,3 +67,11 @@ data class LoginRequest(val studentNumber: String, val password: String)
 
 @Serializable
 data class LoginResponse(val accessToken: String, val tokenType: String, val expiresInSeconds: Long)
+
+
+@Serializable
+data class PickupDetailsDto(
+    val trackingCode: String,
+    val pickupCode: String,
+    val notes: String? = null,
+)

@@ -87,6 +87,57 @@ class ApiFlowTest {
         parse(bodyAsText()).jsonObject[name]!!.jsonPrimitive.content
 
     @Test
+    fun activeRecoveryReturnsOnlyOwnedActiveEntries() = app {
+        val a = client.login("20260001")
+        val b = client.login("20260002")
+        val c = client.login("20260003")
+
+        val id = client.create(
+            "/v1/pickup-requests", a, carrierA
+        ).field("requestId")
+
+        val path = "/v1/pickup-requests/active/$carrierA"
+
+        val own = client.read(path, a)
+        assertEquals(HttpStatusCode.OK, own.status)
+        assertEquals(
+            listOf(id),
+            (parse(own.bodyAsText()) as JsonArray)
+                .map { it.jsonPrimitive.content }
+        )
+
+        val outsider = client.read(path, c)
+        assertEquals(HttpStatusCode.OK, outsider.status)
+        assertTrue(
+            (parse(outsider.bodyAsText()) as JsonArray).isEmpty()
+        )
+
+        assertEquals(
+            HttpStatusCode.Unauthorized,
+            client.get(path).status
+        )
+
+        val offerId = client.create(
+            "/v1/help-offers", b, carrierA
+        ).field("offerId")
+
+        val offers = client.read(
+            "/v1/help-offers/active/$carrierA", b
+        )
+
+        assertEquals(
+            listOf(offerId),
+            (parse(offers.bodyAsText()) as JsonArray)
+                .map { it.jsonPrimitive.content }
+        )
+
+        assertEquals(
+            HttpStatusCode.BadRequest,
+            client.read("/v1/pickup-requests/active/invalid", a).status
+        )
+    }
+
+    @Test
     @DisplayName("A talep açar, B teklif açar, ikisi aynı eşleşmeye bağlanır")
     fun requestAndOfferGetMatched() = app {
         val a = client.login("20260001")
