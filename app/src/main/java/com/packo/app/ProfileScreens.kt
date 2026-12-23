@@ -1,11 +1,9 @@
 package com.packo.app
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -13,34 +11,29 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
 
 /*
  * ÜYE 1 — Profil ve uygulama ayarları (Figma: "My Profile" ve "app settings").
  *
  * Backend'de profil bilgisi yok: yalnızca oturumdaki öğrenci numarası gerçek.
- * Kredi sayısı tasarımdaki örnek değer, bildirim anahtarı henüz bir yere kaydedilmiyor.
+ * Ad, e-posta, kredi, telefon ve yurt tasarımdaki örnek değerler.
+ * Bildirim anahtarı henüz bir yere kaydedilmiyor.
  */
 
-private val Muted = Color(0xFF6B6C72)
-private val Divider = Color(0xFFE6E8F5)
-private val Soft = Color(0xFFE3E9FF)
+private val Muted = Color(0xFF6E6E73)
+private val Ink = Color(0xFF1E1E1E)
+private val RowDivider = Color(0xFFEEF1FD)
+private val Soft = Color(0xFFE4EBFE)
 private val Logout = Color(0xFFFF6868)
 private val Track = Color(0xFFD9D9D9)
-
-private enum class RowIcon { Shield, Help, List, Gear, Exit }
 
 @Composable
 internal fun Frame.Profile(
@@ -49,93 +42,67 @@ internal fun Frame.Profile(
     logout: () -> Unit,
     notice: (String) -> Unit,
 ) {
-    Label("My Profile", 20, 97, 372, 30, center = true)
+    Label("My Profile", 20, 96, 372, 32, center = true)
 
-    Box(area(39, 176, 64, 64).background(Soft, CircleShape), contentAlignment = Alignment.Center) {
-        Text("S", color = Blue, fontSize = (26 * scale).sp, fontWeight = FontWeight.Bold)
+    Box(area(39, 178, 64, 64).background(Soft, CircleShape), contentAlignment = Alignment.Center) {
+        Text("M", color = Blue, fontSize = (26 * scale).sp, fontWeight = FontWeight.ExtraBold, fontFamily = Inter)
     }
-    Label("Student", 123, 184, 260, 18, Color.Black, FontWeight.SemiBold)
-    Label("Student no. ${studentNumber ?: "-"}", 123, 211, 260, 13, Muted, FontWeight.Normal)
+    Label("Msjus", 123, 182, 260, 20, Ink, FontWeight.SemiBold)
+    Label("msjus@std.yeditepe.edu.tr", 123, 206, 260, 13, Muted, FontWeight.Normal)
+    Label("Student no. ${studentNumber ?: "20230123"}", 123, 223, 260, 13, Muted, FontWeight.Normal)
 
-    Box(card(24, 309, 364, 201))
-    ProfileRow(310, RowIcon.Shield, "Trust & Credits", badge = "2/3 credits") {
+    Box(card(24, 309, 364, 207, radius = 16, shadow = true))
+    ListRow(R.drawable.profile_shield, "Trust & Credits", 24, 310, 364, 49, badge = "2/3 credits") {
         notice("Trust & Credits is not available yet.")
     }
-    ProfileRow(360, RowIcon.Help, "Help Center") { navigate(Screen.Help) }
-    ProfileRow(410, RowIcon.List, "Parcel History") { notice("Parcel history is not available yet.") }
-    ProfileRow(460, RowIcon.Gear, "App Settings", last = true) { navigate(Screen.Settings) }
+    ListRow(R.drawable.profile_help, "Help Center", 24, 359, 364, 49) { navigate(Screen.Help) }
+    ListRow(R.drawable.profile_list, "Parcel History", 24, 409, 364, 49) {
+        notice("Parcel history is not available yet.")
+    }
+    ListRow(R.drawable.profile_gear, "App Settings", 24, 459, 364, 48, divider = false) { navigate(Screen.Settings) }
 
-    Box(card(24, 538, 364, 50))
-    ProfileRow(539, RowIcon.Exit, "Log Out", color = Logout, last = true, chevron = false, action = logout)
+    Box(card(24, 538, 364, 50, radius = 16))
+    ListRow(R.drawable.profile_logout, "Log Out", 24, 539, 364, 48, color = Logout,
+        divider = false, chevron = false, action = logout)
 
     Navigation(navigate, notice, active = 3)
 }
 
+/** Profil ve Yardım Merkezi kartlarındaki satır: ikon, başlık, isteğe bağlı etiket ve ok. */
 @Composable
-private fun Frame.ProfileRow(
-    y: Int,
-    icon: RowIcon,
+internal fun Frame.ListRow(
+    icon: Int,
     title: String,
-    color: Color = Color.Black,
+    x: Int,
+    y: Int,
+    width: Int,
+    height: Int,
+    color: Color = Ink,
     badge: String? = null,
-    last: Boolean = false,
+    divider: Boolean = true,
     chevron: Boolean = true,
+    iconTint: Color? = null,
     action: () -> Unit,
 ) {
-    Box(area(25, y, 362, 48).clickable(role = Role.Button, onClick = action))
-    Glyph(icon, 41, y + 14, if (icon == RowIcon.Exit) Logout else Blue)
-    Label(title, 75, y + 15, 200, 14, color, FontWeight.Normal)
-    if (badge != null) {
-        Box(area(266, y + 13, 84, 24).background(Soft, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            Text(badge, color = Blue, fontSize = (12 * scale).sp, fontWeight = FontWeight.SemiBold)
+    Row(area(x, y, width, height).clickable(role = Role.Button, onClick = action)
+        .padding(horizontal = (17 * scale).dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(icon), null, Modifier.size((22 * scale).dp),
+            colorFilter = iconTint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) })
+        Spacer(Modifier.width((12 * scale).dp))
+        Text(title, Modifier.weight(1f), color = color, fontSize = (15 * scale).sp,
+            lineHeight = (19.5f * scale).sp, letterSpacing = 0.sp)
+        if (badge != null) {
+            Box(Modifier.background(Soft, RoundedCornerShape(50))
+                .padding(horizontal = (12 * scale).dp, vertical = (5 * scale).dp)) {
+                Text(badge, color = Blue, fontSize = (12 * scale).sp, lineHeight = (14 * scale).sp,
+                    fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+            }
+            Spacer(Modifier.width((8 * scale).dp))
         }
+        if (chevron) Image(painterResource(R.drawable.chevron_right), null, Modifier.size((18 * scale).dp))
     }
-    if (chevron) Label("›", 362, y + 9, 16, 22, Muted, FontWeight.Normal)
-    if (!last) Box(area(25, y + 49, 362, 1).background(Divider))
-}
-
-@Composable
-private fun Frame.Glyph(icon: RowIcon, x: Int, y: Int, color: Color) {
-    if (icon == RowIcon.Help) {
-        Image(painterResource(R.drawable.nav_help), null, area(x, y, 21, 21), colorFilter = ColorFilter.tint(color))
-        return
-    }
-    Canvas(area(x, y, 21, 21)) {
-        val u = size.width / 20
-        val line = Stroke(width = 1.7f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        fun path(vararg points: Pair<Float, Float>, close: Boolean = false) {
-            val p = Path()
-            points.forEachIndexed { i, (px, py) -> if (i == 0) p.moveTo(px * u, py * u) else p.lineTo(px * u, py * u) }
-            if (close) p.close()
-            drawPath(p, color, style = line)
-        }
-        when (icon) {
-            RowIcon.Shield -> {
-                path(10f to 1.5f, 17f to 4f, 17f to 10f, 10f to 18.5f, 3f to 10f, 3f to 4f, close = true)
-                path(7f to 9.5f, 9.3f to 11.8f, 13.3f to 7.6f)
-            }
-            RowIcon.List -> listOf(4.5f, 10f, 15.5f).forEach {
-                drawCircle(color, 1.1f * u, Offset(3f * u, it * u))
-                path(7f to it, 18f to it)
-            }
-            RowIcon.Gear -> {
-                drawCircle(color, 3f * u, Offset(10f * u, 10f * u), style = line)
-                drawCircle(color, 6.5f * u, Offset(10f * u, 10f * u), style = line)
-                repeat(8) { i ->
-                    val a = Math.PI * i / 4
-                    val c = kotlin.math.cos(a).toFloat()
-                    val s = kotlin.math.sin(a).toFloat()
-                    path(10f + 6.5f * c to 10f + 6.5f * s, 10f + 9f * c to 10f + 9f * s)
-                }
-            }
-            RowIcon.Exit -> {
-                path(8f to 2.5f, 3f to 2.5f, 3f to 17.5f, 8f to 17.5f)
-                path(8f to 10f, 17.5f to 10f)
-                path(13.5f to 6f, 17.5f to 10f, 13.5f to 14f)
-            }
-            RowIcon.Help -> Unit
-        }
-    }
+    if (divider) Box(area(x + 1, y + height - 1, width - 2, 1).background(RowDivider))
 }
 
 @Composable
@@ -152,15 +119,15 @@ internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit
     Box(area(if (notifications) 232 else 208, 299, 18, 18).background(Blue, CircleShape))
 
     Label("Phone Number", 80, 370, 130, 14)
-    Label("Not set", 210, 372, 130, 16, Blue, FontWeight.Light)
+    Label("+905492164875", 210, 372, 130, 16, Blue, FontWeight.Light)
 
     Label("My Dorm", 80, 426, 130, 14)
-    Label("Not set", 205, 426, 100, 16, Blue, FontWeight.Light)
-    Label("⌄", 317, 420, 20, 20)
+    Label("Kuzey 2 Kız..", 205, 426, 100, 16, Blue, FontWeight.Light)
+    Image(painterResource(R.drawable.faq_chevron), null, area(317, 432, 15, 10))
 
     Box(area(62, 470, 286, 40).clickable(role = Role.Button) { notice("Parcel history is not available yet.") })
     Label("Parcel History", 80, 480, 140, 14)
-    Label("›", 320, 479, 20, 24)
+    Image(painterResource(R.drawable.faq_chevron), null, area(317, 489, 15, 10).rotate(-90f))
 
     Box(area(141, 735, 130, 58).clickable(role = Role.Button) { navigate(Screen.Profile) },
         contentAlignment = Alignment.Center) {
