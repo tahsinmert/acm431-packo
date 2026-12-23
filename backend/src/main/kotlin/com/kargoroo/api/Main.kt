@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.ktor.http.ContentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -100,7 +101,10 @@ fun Application.module(config: AppConfig, dataSource: DataSource) {
     routing {
         // Sunucunun ayakta olup olmadığını görmek için. Token istemez.
         get("/health") {
-            db.tx { c -> c.createStatement().use { it.execute("SELECT 1") } }
+            // JDBC bloklayıcı olduğu için diğer sorgular gibi IO havuzunda çalışır.
+            withContext(Dispatchers.IO) {
+                db.tx { c -> c.createStatement().use { it.execute("SELECT 1") } }
+            }
             call.respondText("""{"status":"ok"}""", ContentType.Application.Json)
         }
 

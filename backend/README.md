@@ -3,7 +3,7 @@
 Talep, teklif ve eşleşme API'si. Sözleşme: [`docs/openapi.yaml`](../docs/openapi.yaml) (0.1.0-draft).
 Veritabanı şeması: ekip dokümanındaki "Kargoroo Backend Veritabanı Şeması".
 
-**Kapsam:** Faz 1. Yani firma listesi, talep, teklif, eşleşme ve geliştirme girişi.
+**Kapsam:** firma listesi, talep, teklif, eşleşme, paket bilgileri ve geliştirme girişi.
 Fotoğraf, buluşma ve QR teslim henüz yok; bunların endpoint'leri sözleşmeye eklenince kodlanacak.
 
 ## Kullanılan teknolojiler
@@ -62,7 +62,7 @@ Sunuma hazırlanırken [`SUNUM-REHBERI.md`](SUNUM-REHBERI.md) dosyasına bakın.
 ## Bilinen sınırlar
 
 - Giriş şimdilik geliştirme amaçlı (`/dev/login`). Üniversite girişi (OpenID Connect) kararlaştırılınca değişecek.
-- Token yenileme (refresh token) ve istek sınırlama (rate limit) yok.
+- Token yenileme (refresh token) yok. İstek sınırlama sadece girişte var: 15 dakikada 5 yanlış deneme.
 - Idempotency anahtarları 24 saat saklanır. Süresi dolan anahtarlar sunucu açıldığında ve varsayılan olarak her saat otomatik temizlenir. Temizlik aralığı IDEMPOTENCY_CLEANUP_INTERVAL_SECONDS ile ayarlanabilir.
 - Sözleşmede olmayan `500 INTERNAL_ERROR` yanıtı eklendi.
 - Faz 2 ve 3 tabloları (fotoğraf, buluşma, QR teslim) migration olarak henüz eklenmedi.
