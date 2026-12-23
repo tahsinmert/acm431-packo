@@ -3,13 +3,11 @@ package com.kargoroo.app
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /*
@@ -38,7 +37,8 @@ import androidx.compose.ui.unit.sp
 private val Muted = Color(0xFF6B6C72)
 private val Divider = Color(0xFFE6E8F5)
 private val Soft = Color(0xFFE3E9FF)
-private val Logout = Color(0xFFE5737A)
+private val Logout = Color(0xFFFF6868)
+private val Track = Color(0xFFD9D9D9)
 
 private enum class RowIcon { Shield, Help, List, Gear, Exit }
 
@@ -140,31 +140,31 @@ private fun Frame.Glyph(icon: RowIcon, x: Int, y: Int, color: Color) {
 
 @Composable
 internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
-    var notifications by rememberSaveable { mutableStateOf(true) }
+    var notifications by rememberSaveable { mutableStateOf(false) }
 
     Label("App Settings", 20, 96, 372, 30, center = true)
     Box(card(46, 269, 318, 300))
 
-    Label("Notifications", 80, 300, 130, 16, Color.Black, FontWeight.Medium)
-    Box(area(290, 294, 52, 32), contentAlignment = Alignment.Center) {
-        Switch(notifications, { notifications = it },
-            colors = SwitchDefaults.colors(checkedTrackColor = Blue))
-    }
-    Box(area(62, 342, 286, 1).background(Divider))
+    Label("Notifications", 80, 300, 130, 14)
+    // Dokunma alanı görünen anahtardan büyük.
+    Box(area(200, 290, 56, 38).toggleable(notifications, role = Role.Switch) { notifications = it })
+    Box(area(207, 298, 42, 21).background(if (notifications) Soft else Track, CircleShape))
+    Box(area(if (notifications) 232 else 208, 299, 18, 18).background(Blue, CircleShape))
 
-    Label("Phone Number", 80, 370, 130, 16, Color.Black, FontWeight.Medium)
-    Label("Not set", 250, 372, 90, 15, Muted, FontWeight.Normal)
+    Label("Phone Number", 80, 370, 130, 14)
+    Label("Not set", 210, 372, 130, 16, Blue, FontWeight.Light)
 
-    Label("My Dorm", 80, 426, 130, 16, Color.Black, FontWeight.Medium)
-    Label("Not set", 250, 426, 90, 15, Muted, FontWeight.Normal)
+    Label("My Dorm", 80, 426, 130, 14)
+    Label("Not set", 205, 426, 100, 16, Blue, FontWeight.Light)
+    Label("⌄", 317, 420, 20, 20)
 
-    Box(area(62, 468, 286, 36).clickable(role = Role.Button) { notice("Parcel history is not available yet.") })
-    Label("Parcel History", 80, 480, 140, 16, Color.Black, FontWeight.Medium)
-    Label("›", 318, 474, 20, 22, Muted, FontWeight.Normal)
+    Box(area(62, 470, 286, 40).clickable(role = Role.Button) { notice("Parcel history is not available yet.") })
+    Label("Parcel History", 80, 480, 140, 14)
+    Label("›", 320, 479, 20, 24)
 
-    Box(area(141, 735, 128, 58).clickable(role = Role.Button) { navigate(Screen.Profile) }
-        .border(0.5.dp, Blue, RoundedCornerShape((13 * scale).dp)), contentAlignment = Alignment.Center) {
-        Text("Go Back.", color = Blue, fontSize = (15 * scale).sp, fontWeight = FontWeight.SemiBold)
+    Box(area(141, 735, 130, 58).clickable(role = Role.Button) { navigate(Screen.Profile) },
+        contentAlignment = Alignment.Center) {
+        Text("Go Back.", color = Blue, fontSize = (15 * scale).sp, fontWeight = FontWeight.Bold)
     }
 
     Navigation(navigate, notice, active = 3)
