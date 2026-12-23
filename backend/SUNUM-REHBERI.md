@@ -28,6 +28,12 @@ Anlatılacaklar: uygulamanın nasıl ayağa kalktığı, token ile kimlik doğru
 - **Neden 500 hatasında ayrıntı vermiyoruz?** İç yapıyı dışarıya sızdırmamak için. Ayrıntı loga yazılıyor, istemci sadece `requestId` görüyor.
 - **`DEV_MODE` ne işe yarıyor?** `/dev/login` ve test verisi sadece geliştirmede açık; canlıda yok.
 
+- **Parolayı sürekli deneyen biri olursa?** Aynı öğrenci numarası ve IP için 15 dakikada 5 yanlış denemeden sonra 429 döner (`LoginThrottle`). Sayaç bellekte; sunucu yeniden başlarsa sıfırlanır. Farklı numaraları sırayla denemeyi engellemez.
+- **Uygulama hataları nasıl gösteriyor?** `PackoErrors.kt` sunucunun `code` alanını okur; yanlış şifre, internet yokluğu ve sunucu hatası ayrı mesajlardır.
+- **Oturum telefonda nasıl saklanıyor?** Token AES-GCM ile şifreli, anahtar Android Keystore'da. "Log Out" telefondan siler; sunucu süresi dolana kadar token'ı kabul eder.
+- **CI ne yapıyor?** Her push ve PR'da backend testleri, Android testleri ve derleme çalışır (`.github/workflows/ci.yml`).
+- **Gerçek kullanıcı doğrulaması var mı?** Henüz yok. Kayıt ve üniversite girişi bağlı değil; `/dev/login` sadece geliştirme içindir.
+
 ## Üye 2 — API uç noktaları ve Idempotency-Key
 
 Anlatılacaklar: sözleşmedeki 6 endpoint'in kodda nasıl karşılandığı, gelen verinin doğrulanması, tekrar denemede çift kayıt olmaması.
