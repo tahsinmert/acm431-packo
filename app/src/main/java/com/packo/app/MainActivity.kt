@@ -620,7 +620,7 @@ internal class Frame(val scale: Float, private val verticalScale: Float) {
     @Composable
     fun Link(text: String, y: Int, color: Color = Blue, action: () -> Unit) {
         Box(area(56, y, 300, 28).clickable(onClick = action), contentAlignment = Alignment.Center) {
-            Text(text, color = color, fontSize = (15 * scale).sp)
+            Text(text, color = color, fontSize = (15 * scale).sp, letterSpacing = 0.sp)
         }
     }
 
