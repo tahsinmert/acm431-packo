@@ -22,9 +22,10 @@ Packo is a mobile app concept that connects a student who cannot collect a packa
 | Request or offer a pickup, carrier matching | Works with the backend. |
 | Sharing package details after a match | Works with the backend. |
 | Registration and password recovery | Screens only. |
-| Home screen request list, profile and settings | Screens with placeholder content, no backend. |
+| Home screen request list, parcel history, profile and settings | Screens with placeholder content, no backend. |
 | Help center and FAQ | Screens in the app. |
-| Package photo, meeting and QR handover | Not built yet. |
+| Package photo, cancelling, meeting and QR handover | Screens only. The photo stays on the phone and the QR code is a fixed image. |
+| Credits, account standing, reports and appeals | Screens only, with sample content. |
 
 ## Run locally
 

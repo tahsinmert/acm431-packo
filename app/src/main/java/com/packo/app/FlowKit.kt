@@ -72,9 +72,9 @@ internal fun Frame.TextAction(text: String, y: Int, color: Color = Blue, size: I
 
 /** Sol üstteki geri oku. */
 @Composable
-internal fun Frame.BackArrow(action: () -> Unit) {
-    Box(area(8, 4, 44, 44).clickable(role = Role.Button, onClickLabel = "Back", onClick = action))
-    Icon(R.drawable.help_back, 17, 13, 26)
+internal fun Frame.BackArrow(y: Int, action: () -> Unit) {
+    Box(area(10, y - 9, 44, 44).clickable(role = Role.Button, onClickLabel = "Back", onClick = action))
+    Icon(R.drawable.help_back, 19, y, 26)
 }
 
 /** Bekleme ekranlarında prototipteki gibi ekrana dokunmak sonraki adımı gösterir. */
