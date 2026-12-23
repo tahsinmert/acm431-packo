@@ -72,6 +72,34 @@ class EntryService(private val db: Database, private val config: AppConfig) {
     }
 
     /** Kaydı sadece sahibi okuyabilir. Yoksa veya başkasınınsa null (route 404 yapar). */
+    fun listActiveEntries(
+        studentId: UUID,
+        kind: EntryKind,
+        carrierId: UUID
+    ): List<String> = db.tx { c ->
+        c.select(
+            """
+            SELECT e.id
+            FROM ${kind.table} e
+            LEFT JOIN matches m
+                ON m.${kind.matchColumn} = e.id
+            WHERE e.student_id = ?
+              AND e.carrier_id = ?
+              AND (
+                  e.status = 'OPEN'
+                  OR (
+                      e.status = 'MATCHED'
+                      AND m.status IN ('MATCHED', 'COLLECTED')
+                  )
+              )
+            ORDER BY e.created_at DESC, e.id DESC
+            """.trimIndent(),
+            studentId, carrierId
+        ) { rs ->
+            rs.getObject("id", UUID::class.java).toString()
+        }
+    }
+
     fun getEntry(studentId: UUID, kind: EntryKind, id: UUID): EntryView? = db.tx { c ->
         // matchId kayıt tablosunda tutulmuyor, matches tablosundan LEFT JOIN ile bulunuyor.
         // Eşleşme yoksa m.id boş (null) gelir.
