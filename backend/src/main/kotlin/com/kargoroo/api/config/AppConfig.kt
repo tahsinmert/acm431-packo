@@ -29,7 +29,14 @@ data class AppConfig(
     // demo için 24 saat seçtik.
     val idempotencyHours: Long,
     val pickupDetailsKey: ByteArray,
+    val idempotencyCleanupIntervalSeconds: Long = 3600,
 ) {
+    init {
+        require(idempotencyCleanupIntervalSeconds in 1L..86400L) {
+            "Cleanup interval must be between 1 and 86400 seconds."
+        }
+    }
+
     companion object {
         private const val DEV_SECRET = "sadece-gelistirme-icin-gizli-anahtar-degistir"
 
@@ -61,6 +68,9 @@ data class AppConfig(
                 seedDevData = env["SEED_DEV_DATA"]?.toBoolean() ?: devMode,
                 idempotencyHours = 24,
                 pickupDetailsKey = detailsKey,
+                idempotencyCleanupIntervalSeconds =
+                    env["IDEMPOTENCY_CLEANUP_INTERVAL_SECONDS"]?.toLong()
+                        ?: 3600,
             )
         }
 
