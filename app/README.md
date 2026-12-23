@@ -4,7 +4,7 @@ Open the repository root in Android Studio and run the `app` configuration on an
 
 The app has welcome, login, registration, home, carrier selection, match, and pickup details screens in Jetpack Compose. Login, carrier selection, matching, and package details use the backend (start it first, see [backend/README.md](../backend/README.md)). Registration, password recovery, and the request list on the home screen are still placeholders. Use fictional values in the forms.
 
-The UI follows the Figma frames at their reference size of 412 × 917; meeting, photo, QR, profile and trust screens from Figma are not added yet. Photo upload, meeting coordination, and QR handover are not built yet.
+The UI follows the Figma frames at their reference size of 412 × 917; meeting, photo, QR and trust screens from Figma are not added yet, and the profile and settings screens have no backend. Photo upload, meeting coordination, and QR handover are not built yet.
 
 [Design frames](https://www.figma.com/design/ZTXl5QEBWvjxZxYoy90YyP/package_app?node-id=0-1) · [API contract](../docs/openapi.yaml)
 
