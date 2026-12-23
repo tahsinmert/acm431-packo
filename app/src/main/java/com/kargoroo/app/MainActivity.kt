@@ -19,6 +19,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,9 +39,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -565,6 +572,30 @@ private class Frame(val scale: Float, private val verticalScale: Float) {
     }
 
     @Composable
+    fun LockIcon(x: Int, y: Int, color: Color) {
+        Canvas(area(x, y, 16, 18)) {
+            val line = Stroke(width = size.width / 9, cap = StrokeCap.Round)
+            drawRoundRect(color, Offset(line.width / 2, size.height * 0.45f),
+                Size(size.width - line.width, size.height * 0.52f), CornerRadius(line.width), style = line)
+            drawArc(color, 180f, 180f, false, Offset(size.width * 0.22f, line.width / 2),
+                Size(size.width * 0.56f, size.height * 0.5f), style = line)
+            drawLine(color, Offset(size.width * 0.22f, size.height * 0.26f),
+                Offset(size.width * 0.22f, size.height * 0.45f), line.width)
+            drawLine(color, Offset(size.width * 0.78f, size.height * 0.26f),
+                Offset(size.width * 0.78f, size.height * 0.45f), line.width)
+        }
+    }
+
+    @Composable
+    fun CheckBoxIcon(x: Int, y: Int, checked: Boolean) {
+        val shape = RoundedCornerShape((2 * scale).dp)
+        Box(area(x, y, 18, 18).then(if (checked) Modifier.background(Blue, shape) else Modifier.border(2.dp, Blue, shape)),
+            contentAlignment = Alignment.Center) {
+            if (checked) Text("✓", color = White, fontSize = (13 * scale).sp, lineHeight = (14 * scale).sp)
+        }
+    }
+
+    @Composable
     fun Link(text: String, y: Int, color: Color = Blue, action: () -> Unit) {
         Box(area(56, y, 300, 28).clickable(onClick = action), contentAlignment = Alignment.Center) {
             Text(text, color = color, fontSize = (15 * scale).sp)
@@ -671,7 +702,7 @@ private fun Frame.Menu(navigate: (Screen) -> Unit, logout: () -> Unit, notice: (
     }
     Label("Hi Msjus!", 27, 91, 365, 52)
     Label("What would you like to do today?", 32, 157, 360, 15, Blue, FontWeight.Light)
-    Art(R.drawable.menu_mascot, 238, 196, 117, 122)
+    Art(R.drawable.menu_mascot, 238, 196, 127, 163)
     Box(card(19, 302, 179, 153, Blue, radius = 12, shadow = true).clickable { navigate(Screen.Request) })
     Box(card(217, 302, 179, 153, radius = 12).clickable { navigate(Screen.Offer) })
     Label("Request\nA Pick Up", 38, 322, 151, 24, White)
@@ -799,7 +830,7 @@ private fun Frame.Waiting(
     notice: (String) -> Unit
 ) {
     Label("Finding a match", 16, 98, 380, 26, center = true)
-    Art(R.drawable.match_mascots, 33, 266, 331, 170)
+    Art(R.drawable.match_mascots, -28, 197, 453, 293)
     Label(message, 40, 520, 332, 20, center = true)
     Action("Check now", 710, action = retry)
     Navigation(navigate, notice, active = 1)
@@ -818,7 +849,7 @@ private fun Frame.Match(
         "HELPER" -> "Your match will share the parcel details with you."
         else -> "Match unavailable"
     }, 20, 128, 372, 15, Color(0x80000000), FontWeight.Medium, center = true)
-    Art(R.drawable.match_mascots, 33, 266, 331, 170)
+    Art(R.drawable.match_mascots, -28, 197, 453, 293)
     Label("You Matched With", 40, 543, 332, 24, Color.Black, FontWeight.Medium, center = true)
     // API henüz eşleşilen kişinin adını göndermiyor.
     Label("A Student", 40, 574, 332, 48, Green, center = true)
@@ -916,6 +947,7 @@ private fun Frame.Details(
             if (!loading && !saving && !loadFailed && allowed)
                 notes = it.take(500)
         }
+        LockIcon(58, 606, Color(0x80021C6D))
         Label("Your parcel details will only be shared\nwith your match.", 82, 602, 300, 14,
             Color(0x80021C6D), FontWeight.Medium)
 
@@ -961,6 +993,21 @@ private fun Frame.Details(
             }
         }
         Link("Cancel this match", 783, Pink) { notice("Cancelling a match is not available yet.") }
+    } else if (allowed && token != null && !loading && !loadFailed && details == null) {
+        // Figma: "Waiting for Package Details"
+        Label("Waiting for Package Details", 8, 98, 396, 26, center = true)
+        Label("Your match is getting the package information ready.\nCheck again in a moment.",
+            20, 181, 372, 15, Color.Black, FontWeight.Normal, center = true)
+        Box(card(48, 249, 316, 140))
+        CheckBoxIcon(70, 291, checked = true)
+        Box(area(79, 311, 1, 23).background(Hint))
+        CheckBoxIcon(70, 335, checked = false)
+        Label("You’ve been matched!", 100, 288, 260, 19, Color.Black, FontWeight.ExtraLight)
+        Label("Waiting for their details.", 100, 332, 260, 19, Color.Black, FontWeight.ExtraLight)
+        Link("Check again", 420) { retry++ }
+        Link("Cancel this match.", 446, Coral) { notice("Cancelling a match is not available yet.") }
+        val heart = area(178, 649, 284, 240).graphicsLayer(scaleX = -1f, rotationZ = 6.4f)
+        Image(painterResource(R.drawable.waiting_mascot), null, heart, contentScale = ContentScale.FillBounds)
     } else {
         Label("Package Details", 50, 94, 313, 26, center = true)
         Label(
