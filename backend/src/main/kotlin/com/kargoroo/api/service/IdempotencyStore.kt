@@ -1,5 +1,6 @@
 package com.kargoroo.api.service
 
+import com.kargoroo.api.db.Database
 import com.kargoroo.api.db.select
 import com.kargoroo.api.db.update
 import com.kargoroo.api.http.ApiException
@@ -26,6 +27,13 @@ import java.util.UUID
  * Yani yarış durumu veritabanı tarafından çözülür, bizim kodumuz sadece sonucu okur.
  */
 object IdempotencyStore {
+
+    fun cleanupExpired(db: Database): Int = db.tx { c ->
+        c.update(
+            "DELETE FROM idempotency_keys WHERE expires_at < now()"
+        )
+    }
+
 
     /**
      * Anahtarı bu işlem için ayırmaya çalışır.
