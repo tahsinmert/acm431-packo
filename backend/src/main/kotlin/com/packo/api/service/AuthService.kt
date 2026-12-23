@@ -133,7 +133,7 @@ class AuthService(
         }.firstOrNull()
 
     private fun newCode(c: Connection, id: UUID, purpose: String): String {
-        val code = "%06d".format(random.nextInt(1_000_000))
+        val code = "%05d".format(random.nextInt(100_000))
         c.update(
             "INSERT INTO email_codes (student_id, purpose, code_hash, expires_at) " +
                 "VALUES (?, ?, ?, now() + interval '15 minutes') ON CONFLICT (student_id, purpose) " +

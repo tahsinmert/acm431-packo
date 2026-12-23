@@ -29,10 +29,13 @@ private fun ApplicationCall.id() = uuid(parameters["id"])
 
 fun Route.accountRoutes(profiles: ProfileService, standing: StandingService) {
     get("/me") { val me = call.studentId(); call.respond(io { profiles.profile(me) }) }
-    patch("/me") {
-        val me = call.studentId(); val body = call.body<ProfileUpdate>()
-        call.respond(io { profiles.update(me, body) })
+    // PUT de kabul edilir: JVM'deki HttpURLConnection PATCH gönderemiyor. Boş alanlar değişmez.
+    suspend fun ApplicationCall.updateProfile() {
+        val me = studentId(); val body = body<ProfileUpdate>()
+        respond(io { profiles.update(me, body) })
     }
+    patch("/me") { call.updateProfile() }
+    put("/me") { call.updateProfile() }
     get("/me/entries") { val me = call.studentId(); call.respond(io { profiles.activeEntries(me) }) }
     get("/me/history") { val me = call.studentId(); call.respond(io { profiles.history(me) }) }
     get("/me/standing") { val me = call.studentId(); call.respond(io { standing.standing(me) }) }

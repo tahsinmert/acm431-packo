@@ -21,8 +21,7 @@ import androidx.compose.ui.unit.sp
 /*
  * ÜYE 1 — Şifre yenileme ekranları (Figma: "Forgot Password", "Verification", "New Password").
  *
- * Backend'de şifre yenileme yok: kod gönderilmez ve şifre değişmez.
- * Ekranlar bunu kullanıcıya açıkça söyler.
+ * Aynı doğrulama ekranı kayıt onayında da kullanılır. İstekler MainActivity'de yapılır.
  */
 
 private const val CodeLength = 5
@@ -30,7 +29,7 @@ private val CodeBoxX = listOf(61, 121, 182, 244, 305)
 private val CodeBoxWidth = listOf(47, 48, 49, 48, 47)
 
 @Composable
-internal fun Frame.ForgotPassword(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+internal fun Frame.ForgotPassword(send: (String) -> Unit, navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     var mail by remember { mutableStateOf("") }
     var number by remember { mutableStateOf("") }
 
@@ -41,17 +40,17 @@ internal fun Frame.ForgotPassword(navigate: (Screen) -> Unit, notice: (String) -
     Art(R.drawable.forgot_mascot, 117, 190, 181, 109)
     Action("Continue", 618, x = 47, width = 319, size = 18) {
         if (mail.isBlank() || number.isBlank()) notice("Please complete all fields.")
-        else {
-            notice("Password reset is not connected yet, so no code is sent. This is a preview.")
-            navigate(Screen.Verification)
-        }
+        else send(mail.trim())
     }
     LogInFooter(navigate)
     LockedNavigation(notice)
 }
 
 @Composable
-internal fun Frame.Verification(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+internal fun Frame.Verification(
+    resendCode: () -> Unit, verify: (String) -> Unit,
+    navigate: (Screen) -> Unit, notice: (String) -> Unit,
+) {
     var code by remember { mutableStateOf("") }
 
     Label("Verification", 20, 95, 372, 26, center = true)
@@ -78,21 +77,21 @@ internal fun Frame.Verification(navigate: (Screen) -> Unit, notice: (String) -> 
         withStyle(SpanStyle(color = Color.Black, fontWeight = FontWeight.ExtraLight)) { append("Didn’t receive a code?  ") }
         withStyle(SpanStyle(color = Blue, fontWeight = FontWeight.Medium)) { append("Resend.") }
     }
-    Box(area(56, 388, 300, 28).clickable { notice("No code can be sent yet.") },
+    Box(area(56, 388, 300, 28).clickable(onClick = resendCode),
         contentAlignment = Alignment.Center) {
         Text(resend, fontSize = (15 * scale).sp, textAlign = TextAlign.Center)
     }
 
     Action("Continue", 618, x = 47, width = 319, size = 18) {
         if (code.length < CodeLength) notice("Enter the 5 digit code.")
-        else navigate(Screen.NewPassword)
+        else verify(code)
     }
     LogInFooter(navigate)
     LockedNavigation(notice)
 }
 
 @Composable
-internal fun Frame.NewPassword(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+internal fun Frame.NewPassword(save: (String) -> Unit, notice: (String) -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
 
@@ -104,10 +103,8 @@ internal fun Frame.NewPassword(navigate: (Screen) -> Unit, notice: (String) -> U
         when {
             password.isBlank() || confirm.isBlank() -> notice("Please complete all fields.")
             password != confirm -> notice("The passwords do not match.")
-            else -> {
-                notice("Password reset is not connected yet. Your password has not changed.")
-                navigate(Screen.Login)
-            }
+            password.length < 8 -> notice("Use at least 8 characters.")
+            else -> save(password)
         }
     }
     LockedNavigation(notice)

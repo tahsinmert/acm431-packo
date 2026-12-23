@@ -52,7 +52,7 @@ class AccountFlowTest {
         val register = """{"studentNumber":"20269999","email":"$email","firstName":"Yeni","lastName":"Test","password":"parola123"}"""
         val code = send("/auth/register", register).json().str("devCode")
         assertEquals(HttpStatusCode.Conflict, send("/auth/register", register).status)
-        val wrong = if (code == "000000") "111111" else "000000"
+        val wrong = if (code == "00000") "11111" else "00000"
         assertEquals(HttpStatusCode.BadRequest, send("/auth/verify", """{"email":"$email","code":"$wrong"}""").status)
         val refresh = send("/auth/verify", """{"email":"$email","code":"$code"}""").json().str("refreshToken")
 

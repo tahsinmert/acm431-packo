@@ -15,7 +15,7 @@ import javax.crypto.SecretKey
  * tekrar giriş gerekmez. Şifreleme anahtarı Android Keystore'da durur, yani
  * uygulama dosyaları kopyalansa bile token okunamaz. Parola hiç saklanmaz.
  */
-internal data class Session(val token: String, val studentNumber: String)
+internal data class Session(val token: String, val studentNumber: String, val refresh: String = "")
 
 internal class SessionStore(private val context: Context) {
     private val preferences by lazy {
@@ -27,7 +27,7 @@ internal class SessionStore(private val context: Context) {
         preferences.getString(KEY_SESSION, null)
             ?.let { cipher.decrypt(it) }
             ?.let { JSONObject(it) }
-            ?.let { Session(it.getString("token"), it.getString("studentNumber")) }
+            ?.let { Session(it.getString("token"), it.getString("studentNumber"), it.optString("refresh")) }
     } catch (e: Exception) {
         null
     }
@@ -38,6 +38,7 @@ internal class SessionStore(private val context: Context) {
             val json = JSONObject()
                 .put("token", session.token)
                 .put("studentNumber", session.studentNumber)
+                .put("refresh", session.refresh)
             preferences.edit()
                 .putString(KEY_SESSION, cipher.encrypt(json.toString()))
                 .apply()

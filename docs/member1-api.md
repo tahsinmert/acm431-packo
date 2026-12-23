@@ -8,7 +8,7 @@
 | POST /auth/refresh, /auth/logout | Token yenile / çıkış | refreshToken |
 | POST /auth/password/forgot, /reset | Parola sıfırlama | email / email, code, newPassword |
 | POST /auth/oidc | Üniversite girişi | idToken |
-| GET, PATCH /v1/me | Profil ve ayarlar | phone, dorm, notificationsEnabled |
+| GET, PATCH/PUT /v1/me | Profil ve ayarlar | phone, dorm, notificationsEnabled |
 | GET /v1/me/entries, /history, /standing | My Requests, geçmiş, güven durumu | |
 | GET /v1/cases, /v1/cases/{id} | Başvurular | |
 | POST /v1/reports, /reports/{id}/reply | Şikâyet ve yanıt | matchId, category, description / reply |
