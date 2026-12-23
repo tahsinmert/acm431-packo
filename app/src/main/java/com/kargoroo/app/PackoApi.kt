@@ -1,11 +1,7 @@
 package com.kargoroo.app
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class Carrier(
     val carrierId: String,
@@ -30,10 +26,14 @@ data class PickupDetails(
 )
 
 class PackoApi(
-    private val onSessionExpired: (String) -> Unit = {}
+    baseUrl: String = BuildConfig.API_BASE_URL,
+    onSessionExpired: (String) -> Unit = {}
 ) {
 
-    private val baseUrl = "http://10.0.2.2:8080"
+    private val client = ApiClient(baseUrl, onSessionExpired)
+
+    private fun entryPath(offer: Boolean) =
+        if (offer) "/v1/help-offers" else "/v1/pickup-requests"
 
     suspend fun login(
         studentNumber: String,
@@ -43,13 +43,13 @@ class PackoApi(
             .put("studentNumber", studentNumber)
             .put("password", password)
 
-        val response = request("POST", "/dev/login", body = body)
+        val response = client.request("POST", "/dev/login", body = body)
 
         return JSONObject(response).getString("accessToken")
     }
 
     suspend fun carriers(token: String): List<Carrier> {
-        val response = request("GET", "/v1/carriers", token)
+        val response = client.request("GET", "/v1/carriers", token)
         val array = JSONArray(response)
 
         return List(array.length()) { index ->
@@ -68,13 +68,12 @@ class PackoApi(
         carrierId: String,
         idempotencyKey: String
     ): String {
-        val path = if (offer) "/v1/help-offers"
-                   else "/v1/pickup-requests"
+        val path = entryPath(offer)
 
         val body = JSONObject()
             .put("carrierId", carrierId)
 
-        val response = request(
+        val response = client.request(
             "POST",
             path,
             token,
@@ -92,11 +91,10 @@ class PackoApi(
         offer: Boolean,
         carrierId: String
     ): List<String> {
-        val path = if (offer) "/v1/help-offers"
-                   else "/v1/pickup-requests"
+        val path = entryPath(offer)
 
         val result = JSONArray(
-            request("GET", "$path/active/$carrierId", token)
+            client.request("GET", "$path/active/$carrierId", token)
         )
 
         return List(result.length()) {
@@ -109,11 +107,10 @@ class PackoApi(
         offer: Boolean,
         entryId: String
     ): PickupStatus {
-        val path = if (offer) "/v1/help-offers"
-                   else "/v1/pickup-requests"
+        val path = entryPath(offer)
 
         val result = JSONObject(
-            request("GET", "$path/$entryId", token)
+            client.request("GET", "$path/$entryId", token)
         )
 
         return PickupStatus(
@@ -128,7 +125,7 @@ class PackoApi(
         matchId: String
     ): PickupMatch {
         val result = JSONObject(
-            request("GET", "/v1/matches/$matchId", token)
+            client.request("GET", "/v1/matches/$matchId", token)
         )
 
         return PickupMatch(
@@ -149,7 +146,7 @@ class PackoApi(
             .put("notes", details.notes ?: JSONObject.NULL)
 
         return parsePickupDetails(
-            request("PUT", "/v1/matches/$matchId/pickup-details", token, body)
+            client.request("PUT", "/v1/matches/$matchId/pickup-details", token, body)
         )
     }
 
@@ -159,7 +156,7 @@ class PackoApi(
     ): PickupDetails? {
         return try {
             parsePickupDetails(
-                request("GET", "/v1/matches/$matchId/pickup-details", token)
+                client.request("GET", "/v1/matches/$matchId/pickup-details", token)
             )
         } catch (e: PackoApiException) {
             if (e.statusCode == 404) null else throw e
@@ -174,67 +171,5 @@ class PackoApi(
             notes = if (result.isNull("notes")) null
                     else result.getString("notes")
         )
-    }
-
-    private suspend fun request(
-        method: String,
-        path: String,
-        token: String? = null,
-        body: JSONObject? = null,
-        idempotencyKey: String? = null
-    ): String = withContext(Dispatchers.IO) {
-
-        val connection = URL(baseUrl + path)
-            .openConnection() as HttpURLConnection
-
-        try {
-            connection.requestMethod = method
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 8000
-            connection.readTimeout = 8000
-            connection.setRequestProperty("Accept", "application/json")
-
-            token?.let {
-                connection.setRequestProperty(
-                    "Authorization", "Bearer $it"
-                )
-            }
-
-            idempotencyKey?.let {
-                connection.setRequestProperty(
-                    "Idempotency-Key", it
-                )
-            }
-
-            body?.let {
-                connection.doOutput = true
-                connection.setRequestProperty(
-                    "Content-Type", "application/json"
-                )
-                connection.outputStream.use { stream ->
-                    stream.write(it.toString().toByteArray())
-                }
-            }
-
-            val status = connection.responseCode
-            if (status == 401 && token != null) {
-                withContext(Dispatchers.Main.immediate) {
-                    onSessionExpired(token)
-                }
-            }
-            if (status !in 200..299) {
-                throw parseApiError(
-                    status,
-                    connection.errorStream?.bufferedReader()?.use { it.readText() }
-                )
-            }
-
-            connection.inputStream.bufferedReader().use {
-                it.readText()
-            }
-
-        } finally {
-            connection.disconnect()
-        }
     }
 }
