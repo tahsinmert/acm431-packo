@@ -29,22 +29,35 @@ import androidx.compose.ui.unit.sp
  * "Out of Credits", "You Missed a Meeting", "Collecting Paused",
  * "Account Suspended", "Account Closed").
  *
- * Yalnızca arayüz: sayılar ve tarihler tasarımdaki örnek değerlerdir. Uyarı ve
- * askıya alma ekranlarını sunucu tetikleyecek; o zamana kadar debug sürümünde
- * "Your Standing" ekranındaki maskot kartına uzun basınca açılırlar.
+ * Veriler LocalAccount'tan gelir (önizlemede tasarım örnekleri). Durum iyi değilse
+ * maskot kartına dokununca ilgili ekran açılır; debug sürümünde uzun basınca
+ * hepsi önizlenebilir.
  */
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Frame.Standing(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     var preview by remember { mutableStateOf(false) }
+    val account = LocalAccount.current
+    val data = account?.standing
+    val state = data?.state ?: "GOOD"
+    val detail = when (state) {
+        "OUT_OF_CREDITS" -> Screen.OutOfCredits
+        "COLLECTING_PAUSED" -> Screen.CollectingPaused
+        "SUSPENDED" -> Screen.Suspended
+        "CLOSED" -> Screen.Closed
+        "WARNED" -> if (data?.current?.rule == "NO_SHOW") Screen.MissedMeeting else Screen.CommunityRules
+        else -> null
+    }
+    val credits = if (account == null) 2 else data?.credits ?: 0
+    val maxCredits = data?.maxCredits ?: 3
 
     BackArrow(23) { navigate(Screen.Profile) }
     PageTitle("Your Standing", "Your credits and record on Packo.", y = 97)
 
     Box(card(24, 237, 364, 94, shadow = true).then(
-        if (BuildConfig.DEBUG) Modifier.combinedClickable(onClick = {}, onLongClick = { preview = true })
-        else Modifier)) {
+        if (BuildConfig.DEBUG) Modifier.combinedClickable(onClick = { detail?.let(navigate) }, onLongClick = { preview = true })
+        else Modifier.clickable { detail?.let(navigate) })) {
         DropdownMenu(preview, onDismissRequest = { preview = false }, containerColor = Color.White) {
             listOf(
                 "Out of Credits" to Screen.OutOfCredits,
@@ -61,20 +74,25 @@ internal fun Frame.Standing(navigate: (Screen) -> Unit, notice: (String) -> Unit
         }
     }
     Art(R.drawable.standing_mascot, 41, 254, 76, 57)
-    Pill("Good standing", 137, 259, 111, Color(0xFFE1F6E4), Color(0xFF2E8B3E))
-    Txt("No warnings in the last 90 days.", 137, 290, 240, 13, Muted)
+    if (state == "GOOD") Pill("Good standing", 137, 259, 111, Color(0xFFE1F6E4), Color(0xFF2E8B3E))
+    else Pill(state.replace('_', ' ').lowercase().replaceFirstChar(Char::uppercase), 137, 259, 140, RedSoft, Red)
+    Txt(if (state == "GOOD") "No warnings in the last 90 days." else "Tap for details.", 137, 290, 240, 13, Muted)
 
     Box(card(24, 346, 364, 153, radius = 16, shadow = true))
     Txt("Request credits", 43, 366, 200, 16, Blue, FontWeight.SemiBold)
-    Txt("2 / 3", 249, 361, 120, 22, Blue, FontWeight.Black, TextAlign.End)
-    repeat(3) {
-        Box(area(43 + it * 26, 399, 18, 18).background(if (it < 2) Blue else Color(0xFFD6DEFC), CircleShape))
+    Txt("$credits / $maxCredits", 249, 361, 120, 22, Blue, FontWeight.Black, TextAlign.End)
+    repeat(maxCredits) {
+        Box(area(43 + it * 26, 399, 18, 18).background(if (it < credits) Blue else Color(0xFFD6DEFC), CircleShape))
     }
     Txt("Each pick-up request uses 1 credit. Deliver someone else's package to earn 1 back. " +
         "3 credits is the most you can have.", 43, 426, 310, 13, Muted)
 
     Box(card(24, 513, 364, 126, radius = 16, shadow = true))
-    listOf("Packages collected for others" to "4", "Pick-ups requested" to "5", "Warnings (last 90 days)" to "0")
+    listOf(
+        "Packages collected for others" to (if (account == null) "4" else data?.delivered?.toString() ?: "-"),
+        "Pick-ups requested" to (if (account == null) "5" else data?.requested?.toString() ?: "-"),
+        "Warnings (last 90 days)" to (if (account == null) "0" else data?.warnings?.toString() ?: "-"),
+    )
         .forEachIndexed { index, (label, value) ->
             val y = 528 + index * 39
             Txt(label, 43, y, 250, 13, Muted)
@@ -164,18 +182,22 @@ internal fun Frame.OutOfCredits(navigate: (Screen) -> Unit, notice: (String) -> 
 
 @Composable
 internal fun Frame.MissedMeeting(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+    val account = LocalAccount.current
+    val missed = account?.standing?.sanctions?.filter { it.rule == "NO_SHOW" }.orEmpty()
+    val number = if (account == null) 1 else missed.size.coerceAtLeast(1)
     Sheet(377, navigate, notice) {
         Box(area(161, 412, 68, 68).background(Color(0xFFF6C9C6), CircleShape))
         Icon(R.drawable.icon_alert, 177, 428, 36)
         Label("You Missed a Meeting", 6, 491, 400, 28, center = true)
-        Txt("Duru waited at Kuzey 1 Kız Yurdu Banko on 13 Dec at 21:00.", 42, 534, 329,
+        Txt(if (account == null) "Duru waited at Kuzey 1 Kız Yurdu Banko on 13 Dec at 21:00."
+            else "Recorded on ${formatTime(missed.firstOrNull()?.createdAt)}.", 42, 534, 329,
             color = Muted, align = TextAlign.Center)
-        Pill("Warning 1 of 2", 155, 587, 103, Color(0xFFF6C9C6), Red)
+        Pill("Warning ${number.coerceAtMost(2)} of 2", 155, 587, 103, Color(0xFFF6C9C6), Red)
         Fill(37, 624, 338, 81, Panel)
         Icon(R.drawable.icon_clock_outline, 51, 636, 20)
         Txt(buildAnnotatedString {
-            append("This is your 1st missed meeting. If you miss ")
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("2 more") }
+            append("This is missed meeting number $number. If you miss ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${(3 - number).coerceAtLeast(1)} more") }
             append(" within 90 days, your account is suspended for 3 days.")
         }, 81, 635, 290, 13)
         Solid("I Understand", 759, x = 46) { navigate(Screen.Menu) }
@@ -185,14 +207,17 @@ internal fun Frame.MissedMeeting(navigate: (Screen) -> Unit, notice: (String) ->
 
 @Composable
 internal fun Frame.CollectingPaused(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+    val account = LocalAccount.current
+    val pause = account?.standing?.sanctions?.firstOrNull { it.action == "PAUSE" }
+    val hours = millisUntil(pause?.endsAt) / 3_600_000
     Sheet(357, navigate, notice) {
         Label("Collecting Paused", 6, 394, 400, 28, center = true)
         Txt("You cancelled 3 pick-ups you agreed to collect in the last 30 days.", 44, 441, 325,
             color = Muted, align = TextAlign.Center)
         Box(card(25, 495, 362, 112, shadow = true))
         Txt("You can collect again in", 25, 509, 362, 13, Muted, align = TextAlign.Center)
-        Label("2d 14h", 25, 528, 362, 36, center = true)
-        Txt("17 Dec 2026, 09:00 · Next time: 7 days", 25, 575, 362, 12, Muted, align = TextAlign.Center)
+        Label(if (account == null) "2d 14h" else "${hours / 24}d ${hours % 24}h", 25, 528, 362, 36, center = true)
+        Txt(if (account == null) "17 Dec 2026, 09:00 · Next time: 7 days" else formatTime(pause?.endsAt), 25, 575, 362, 12, Muted, align = TextAlign.Center)
         listOf("You can still request pick-ups for yourself", "Cancelling your own requests never counts")
             .forEachIndexed { index, text ->
                 Txt("✓", 26, 619 + index * 24, 20, 15, Color(0xFF2E8B3E), FontWeight.Bold)
@@ -205,14 +230,17 @@ internal fun Frame.CollectingPaused(navigate: (Screen) -> Unit, notice: (String)
 
 @Composable
 internal fun Frame.Suspended(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
-    PageTitle("Account Suspended", "You can't request or collect packages until 17 Dec.")
+    val account = LocalAccount.current
+    val ban = account?.standing?.sanctions?.firstOrNull { it.action == "SUSPEND" || it.action == "FREEZE" }
+    PageTitle("Account Suspended", "You can't request or collect packages until " +
+        "${if (account == null) "17 Dec" else formatTime(ban?.endsAt, "d MMM")}.")
     Art(R.drawable.sad_mascot, 147, 146, 129, 123)
-    Pill("Suspended for 3 days", 136, 291, 141, RedSoft, Red)
+    Pill(if (account == null) "Suspended for 3 days" else ban?.let(::actionName) ?: "Suspension", 136, 291, 141, RedSoft, Red)
     Box(card(23, 330, 366, 161, radius = 16, shadow = true))
-    ValueRow("Reason", "3rd missed meeting in 90 days", 344)
-    ValueRow("Started", "14 Dec 2026, 10:30", 383)
-    ValueRow("Ends", "17 Dec 2026, 10:30", 422)
-    ValueRow("Next time", "7-day suspension", 461, divider = false)
+    ValueRow("Reason", if (account == null) "3rd missed meeting in 90 days" else ban?.let { ruleName(it.rule) } ?: "-", 344)
+    ValueRow("Started", if (account == null) "14 Dec 2026, 10:30" else formatTime(ban?.createdAt), 383)
+    ValueRow("Ends", if (account == null) "17 Dec 2026, 10:30" else formatTime(ban?.endsAt), 422)
+    ValueRow("Next time", if (account == null) "7-day suspension" else "See Community Rules", 461, divider = false)
     Txt("Shown instead of Home when you open Packo. You can still use Help Center and Profile.",
         37, 508, 338, 12, Muted, align = TextAlign.Center)
     Solid("Appeal Decision", 685, x = 46) { navigate(Screen.Appeal) }
@@ -222,17 +250,19 @@ internal fun Frame.Suspended(navigate: (Screen) -> Unit, notice: (String) -> Uni
 
 @Composable
 internal fun Frame.Closed(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+    val account = LocalAccount.current
+    val ban = account?.standing?.sanctions?.firstOrNull { it.action == "BAN" }
     PageTitle("Account Closed", "Your account has been permanently closed.")
     Image(painterResource(R.drawable.sad_mascot), null, area(147, 138, 129, 123).alpha(0.7f))
     Pill("Permanent ban", 149, 284, 114, RedSoft, Red)
     Box(card(23, 323, 366, 177, radius = 16, shadow = true))
     Txt("Reason", 42, 337, 90, color = Muted)
-    Txt("Package confirmed lost while in your care", 130, 337, 239, weight = FontWeight.SemiBold,
+    Txt(if (account == null) "Package confirmed lost while in your care" else ban?.let { ruleName(it.rule) } ?: "-", 130, 337, 239, weight = FontWeight.SemiBold,
         align = TextAlign.End)
     Box(area(42, 378, 328, 1).background(RowLine))
-    ValueRow("Decided on", "14 Dec 2026", 392)
+    ValueRow("Decided on", if (account == null) "14 Dec 2026" else formatTime(ban?.createdAt, "d MMM yyyy"), 392)
     ValueRow("Shared with", "Yeditepe Student Affairs", 431)
-    ValueRow("Appeal by", "21 Dec 2026", 470, divider = false)
+    ValueRow("Appeal by", if (account == null) "21 Dec 2026" else "7 days after decision", 470, divider = false)
     Txt("Shown when you log in. You can't use Packo with this student number any more.",
         56, 518, 300, 12, Muted, align = TextAlign.Center)
     Solid("Appeal Decision", 702, x = 46) { navigate(Screen.Appeal) }

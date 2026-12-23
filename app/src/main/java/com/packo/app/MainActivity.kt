@@ -110,6 +110,9 @@ internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiti
 
 private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp,
     Screen.ForgotPassword, Screen.Verification, Screen.NewPassword)
+private val accountScreens = setOf(Screen.Menu, Screen.Profile, Screen.Settings, Screen.ParcelHistory,
+    Screen.Standing, Screen.OutOfCredits, Screen.MissedMeeting, Screen.CollectingPaused, Screen.Suspended,
+    Screen.Closed, Screen.Help, Screen.Report, Screen.ReportStatus, Screen.TellSide, Screen.CreditException, Screen.Appeal)
 private const val EntryFadeMillis = 240
 private const val MascotLoopMillis = 1050
 
@@ -156,6 +159,11 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
     var historyFrom by rememberSaveable { mutableStateOf(Screen.Profile) }
     var rulesFrom by rememberSaveable { mutableStateOf(Screen.Standing) }
     var reportKind by rememberSaveable { mutableStateOf(0) }
+    // Doğrulama ekranı hem kayıt hem parola sıfırlama için kullanılır.
+    var codeEmail by rememberSaveable { mutableStateOf("") }
+    var codeNumber by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var registration by remember { mutableStateOf<org.json.JSONObject?>(null) }
 
     val endSession = {
         sessionStore.clear()
@@ -175,6 +183,23 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                 notice = "Session expired. Please log in again."
             }
         }
+    }
+
+    // Erişim token'ı bir saat geçerli; yenileme token'ı ile sessizce uzatılır.
+    api.renew = renew@{ _ ->
+        val stored = sessionStore.load() ?: return@renew null
+        if (stored.refresh.isEmpty()) return@renew null
+        try {
+            val next = api.tokens("/auth/refresh", org.json.JSONObject().put("refreshToken", stored.refresh))
+            sessionStore.save(stored.copy(token = next.access, refresh = next.refresh))
+            next.access
+        } catch (e: PackoApiException) {
+            if (e.statusCode == 401) null else throw e
+        }
+    }
+
+    val account = remember(token) {
+        token?.let { AccountState(api, it, scope) { message -> notice = message } }
     }
 
     val navigate: (Screen) -> Unit = {
@@ -301,6 +326,11 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                     // The API client has already handled session expiration.
                 } else if (e is PackoApiException &&
                     e.statusCode in listOf(400, 403, 409)) {
+                    when (e.code) {
+                        "NO_CREDITS" -> screen = Screen.OutOfCredits
+                        "COLLECTING_PAUSED" -> screen = Screen.CollectingPaused
+                        "ACCOUNT_SUSPENDED" -> screen = Screen.Suspended
+                    }
                     recoveryStore.clear(account)
                     if (token == sessionToken) {
                         submission = null
@@ -321,14 +351,15 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
             loggingIn = true
             scope.launch {
                 try {
-                    val accessToken = api.login(studentNumber, password)
+                    val tokens = api.login(studentNumber, password)
+                    val accessToken = tokens.access
                     if (screen == Screen.Login) {
                         val restored = recoveryStore.load(studentNumber)
                         activeAccount = studentNumber
                         submission = restored
                         currentMatch = null
                         token = accessToken
-                        sessionStore.save(Session(accessToken, studentNumber))
+                        sessionStore.save(Session(accessToken, studentNumber, tokens.refresh))
                         screen = screenAfterLogin(restored)
                     }
                 } catch (e: CancellationException) {
@@ -343,6 +374,72 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
             }
         }
     }
+    // Hesapla ilgili ekranlardan biri açıldığında güncel veriyi çeker.
+    LaunchedEffect(screen, account) {
+        val state = account ?: return@LaunchedEffect
+        if (screen in accountScreens) state.load(screen)
+        if (screen == Screen.Menu) when (state.standing?.state) {
+            "SUSPENDED" -> screen = Screen.Suspended
+            "CLOSED" -> screen = Screen.Closed
+        }
+    }
+
+    // Kayıt, doğrulama ve parola istekleri. Kod gelince doğrulama ekranı açılır.
+    val accountCall: (suspend () -> Unit) -> Unit = { block ->
+        if (!loggingIn) {
+            loggingIn = true
+            scope.launch {
+                try {
+                    block()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    notice = errorMessage(e, "Something went wrong. Please try again.")
+                } finally {
+                    loggingIn = false
+                }
+            }
+        }
+    }
+    val requestCode: () -> Unit = {
+        accountCall {
+            val signUp = registration
+            val devCode = if (signUp != null) api.requestCode("/auth/register", signUp)
+            else api.requestCode("/auth/password/forgot", org.json.JSONObject().put("email", codeEmail))
+            screen = Screen.Verification
+            if (devCode != null) notice = "Development code: $devCode"
+        }
+    }
+    val onSignUp: (List<String>) -> Unit = { values ->
+        codeEmail = values[2].trim()
+        codeNumber = values[3].trim()
+        registration = org.json.JSONObject()
+            .put("firstName", values[0].trim()).put("lastName", values[1].trim())
+            .put("email", codeEmail).put("studentNumber", codeNumber).put("password", values[4])
+        requestCode()
+    }
+    val onCode: (String) -> Unit = { entered ->
+        if (registration == null) {
+            code = entered
+            screen = Screen.NewPassword
+        } else accountCall {
+            val tokens = api.tokens("/auth/verify", org.json.JSONObject().put("email", codeEmail).put("code", entered))
+            registration = null
+            activeAccount = codeNumber
+            token = tokens.access
+            sessionStore.save(Session(tokens.access, codeNumber, tokens.refresh))
+            screen = Screen.Menu
+        }
+    }
+    val onNewPassword: (String) -> Unit = { password ->
+        accountCall {
+            api.send("POST", "/auth/password/reset", body = org.json.JSONObject()
+                .put("email", codeEmail).put("code", code).put("newPassword", password))
+            screen = Screen.Login
+            notice = "Your password has been changed. Log in with the new one."
+        }
+    }
+
     LaunchedEffect(screen, token, submission?.entryId, pollRetry) {
         if (screen != Screen.Waiting) return@LaunchedEffect
         val sessionToken = token ?: return@LaunchedEffect
@@ -503,14 +600,21 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                 val scroll = rememberScrollState()
                 Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.width(width).height((917 * verticalScale).dp).clipToBounds()) {
-                        with(frame) {
+                        CompositionLocalProvider(LocalAccount provides account) { with(frame) {
                             when (shown) {
                                 Screen.Welcome -> Welcome(navigate)
-                                Screen.Login -> Account(false, navigate, loggingIn, onLogin) { notice = it }
-                                Screen.SignUp -> Account(true, navigate, loggingIn, onLogin) { notice = it }
+                                Screen.Login -> Account(false, navigate, loggingIn, onLogin, onSignUp) { notice = it }
+                                Screen.SignUp -> Account(true, navigate, loggingIn, onLogin, onSignUp) { notice = it }
                                 Screen.Menu -> Menu(navigate) { notice = it }
                                 Screen.Profile -> Profile(activeAccount, navigate, {
                                     if (!submitting) {
+                                        val refresh = sessionStore.load()?.refresh
+                                        if (!refresh.isNullOrEmpty()) scope.launch {
+                                            runCatching {
+                                                api.send("POST", "/auth/logout",
+                                                    body = org.json.JSONObject().put("refreshToken", refresh))
+                                            }
+                                        }
                                         endSession()
                                         screen = Screen.Welcome
                                     }
@@ -521,9 +625,13 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                                     navigate(Screen.Report)
                                 }) { notice = it }
                                 Screen.Faq -> Faq(navigate) { notice = it }
-                                Screen.ForgotPassword -> ForgotPassword(navigate) { notice = it }
-                                Screen.Verification -> Verification(navigate) { notice = it }
-                                Screen.NewPassword -> NewPassword(navigate) { notice = it }
+                                Screen.ForgotPassword -> ForgotPassword({
+                                    registration = null
+                                    codeEmail = it
+                                    requestCode()
+                                }, navigate) { notice = it }
+                                Screen.Verification -> Verification(requestCode, onCode, navigate) { notice = it }
+                                Screen.NewPassword -> NewPassword(onNewPassword) { notice = it }
                                 Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, api, token,
                                     submission, submitting, onSubmit) { notice = it }
                                 Screen.Waiting -> Waiting(
@@ -593,7 +701,7 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                                 Screen.CreditException -> CreditException(navigate) { notice = it }
                                 Screen.Appeal -> Appeal(navigate) { notice = it }
                             }
-                        }
+                        } }
                     }
                 }
             }
@@ -781,7 +889,7 @@ private fun Frame.Welcome(navigate: (Screen) -> Unit) {
 }
 
 @Composable
-private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn: Boolean, onLogin: (String, String) -> Unit, notice: (String) -> Unit) {
+private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn: Boolean, onLogin: (String, String) -> Unit, onSignUp: (List<String>) -> Unit, notice: (String) -> Unit) {
     val labels = if (signUp) listOf("Name", "Surname", "Student Mail", "Student Number", "Password")
         else listOf("Student Number", "Password")
     val fields = remember { mutableStateListOf(*Array(labels.size) { "" }) }
@@ -821,7 +929,8 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
 
 @Composable
 internal fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
-    Label("Hi Msjus!", 27, 91, 365, 52)
+    val account = LocalAccount.current
+    Label("Hi ${if (account == null) "Msjus" else account.profile?.firstName.orEmpty()}!", 27, 91, 365, 52)
     Label("What would you like to do today?", 32, 157, 360, 15, Blue, FontWeight.Light)
     Art(R.drawable.menu_mascot, 238, 196, 127, 163)
     Box(card(19, 302, 179, 153, Blue, radius = 12, shadow = true).clickable { navigate(Screen.Request) })
@@ -836,11 +945,20 @@ internal fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     Box(area(19, 505, 375, 46).clickable(role = Role.Button, onClickLabel = "Parcel history") {
         navigate(Screen.ParcelHistory)
     })
-    listOf(
+    val rows = if (account == null) listOf(
         Triple("DHL", "Picked up by the collector.", "In Progress"),
         Triple("HepsiJet", "Collected • 12 Oct 2026", "Collected"),
         Triple("Aras Kargo", "Delivered • 08 Sep 2026", "Delivered"),
-    ).forEachIndexed { index, (carrier, summary, status) ->
+    ) else (account.entries.map {
+        val what = if (it.kind == "REQUEST") "Your request" else "Your offer"
+        Triple(it.carrier, "$what • ${formatTime(it.createdAt, "d MMM yyyy")}",
+            if (it.status == "OPEN") "Waiting" else "In Progress")
+    } + account.history.filter { it.status == "DELIVERED" || it.status == "CANCELLED" }.map {
+        val status = if (it.status == "DELIVERED") "Delivered" else "Cancelled"
+        Triple(it.carrier, "$status • ${formatTime(it.updatedAt, "d MMM yyyy")}", status)
+    }).take(3)
+    if (account != null && rows.isEmpty()) Label("No requests yet.", 19, 575, 300, 14, Blue, FontWeight.Light)
+    rows.forEachIndexed { index, (carrier, summary, status) ->
         val y = 562 + index * 90
         Box(card(19, y, 375, 77, radius = 12))
         Box(area(29, y + 10, 57, 57).background(Blue.copy(alpha = 0.38f), RoundedCornerShape(13.dp)))
@@ -848,7 +966,7 @@ internal fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
         Label(carrier, 103, y + 14, 180, 20)
         Label(summary, 103, y + 45, 190, 12, Blue, FontWeight.Light)
         Box(area(296, y + 24, 91, 32).background(
-            if (index == 0) Color(0x545A7FF3) else Color(0x6194F994),
+            if (status == "In Progress" || status == "Waiting") Color(0x545A7FF3) else Color(0x6194F994),
             RoundedCornerShape(13.dp)
         ), contentAlignment = Alignment.Center) {
             Text(status, color = White, fontWeight = FontWeight.Bold, fontSize = (13 * scale).sp)
