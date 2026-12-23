@@ -88,7 +88,6 @@ private val White = Color.White
 private val Hint = Color(0xFFB3C6FF)
 private val Navy = Color(0xFF021C6D)
 private val Green = Color(0xFF7FF359)
-private val Coral = Color(0xFFFF6868)
 private val Pink = Color(0xFFFF8888)
 @OptIn(ExperimentalTextApi::class)
 internal val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -102,7 +101,10 @@ internal val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
 private fun Modifier.mirror() = scale(scaleX = -1f, scaleY = 1f)
 
-internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails, Profile, Settings, Help, Faq, ForgotPassword, Verification, NewPassword }
+internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails, Profile, Settings, Help, Faq, ForgotPassword, Verification, NewPassword,
+    WaitPickup, TakePhoto, ConfirmPhoto, CancelMatch, CancelReason, MatchCancelled,
+    RequestMeeting, WaitMeeting, MeetingRequest, RequestChange, MeetingConfirmed, MeetingSoon,
+    ShowQr, ScanQr, PackageReceived, PackageDelivered }
 
 private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp,
     Screen.ForgotPassword, Screen.Verification, Screen.NewPassword)
@@ -143,6 +145,12 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
         mutableStateOf("Searching for a match...")
     }
     var pollRetry by remember { mutableStateOf(0) }
+    var parcelPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var cancelFrom by rememberSaveable { mutableStateOf(Screen.Match) }
+    var meeting by remember { mutableStateOf(MeetingPlan()) }
+    // Teslim sonunda paketi getiren QR gösterir, paket sahibi okutur.
+    var helperFlow by rememberSaveable { mutableStateOf(false) }
+    var changeFrom by rememberSaveable { mutableStateOf(Screen.MeetingRequest) }
 
     val endSession = {
         sessionStore.clear()
@@ -150,6 +158,8 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
         activeAccount = null
         submission = null
         currentMatch = null
+        parcelPhoto = null
+        meeting = MeetingPlan()
     }
 
     val api = remember {
@@ -432,6 +442,20 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
             Screen.Verification -> Screen.ForgotPassword
             Screen.NewPassword -> Screen.Verification
             Screen.Welcome -> Screen.Welcome
+            Screen.WaitPickup -> Screen.EnterDetails
+            Screen.TakePhoto -> Screen.PackageDetails
+            Screen.ConfirmPhoto -> Screen.WaitPickup
+            Screen.CancelMatch -> cancelFrom
+            Screen.CancelReason -> Screen.CancelMatch
+            Screen.MatchCancelled -> Screen.Menu
+            Screen.RequestMeeting -> Screen.TakePhoto
+            Screen.WaitMeeting -> Screen.ConfirmPhoto
+            Screen.MeetingRequest -> Screen.WaitMeeting
+            Screen.RequestChange -> changeFrom
+            Screen.MeetingConfirmed -> if (helperFlow) Screen.RequestMeeting else Screen.MeetingRequest
+            Screen.MeetingSoon -> Screen.MeetingConfirmed
+            Screen.ShowQr, Screen.ScanQr -> Screen.MeetingSoon
+            Screen.PackageReceived, Screen.PackageDelivered -> Screen.Menu
         }
     }
     MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Background)) {
@@ -440,6 +464,15 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
             val scale = width.value / 412f
             val verticalScale = (maxHeight.value / 917f).coerceIn(scale * 0.88f, scale)
             val frame = Frame(scale, verticalScale)
+            val cancel = {
+                cancelFrom = screen
+                screen = Screen.CancelMatch
+            }
+            // "Request Change" birkaç ekrandan açılır; geri tuşu geldiği yere döner.
+            val meetingNavigate: (Screen) -> Unit = {
+                if (it == Screen.RequestChange) changeFrom = screen
+                navigate(it)
+            }
             AnimatedContent(
                 targetState = screen,
                 modifier = Modifier.fillMaxSize(),
@@ -485,13 +518,49 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                                         "HELPER" -> navigate(Screen.PackageDetails)
                                         else -> notice = "Match information unavailable."
                                     }
-                                }) { notice = it }
+                                }, cancel) { notice = it }
                                 Screen.EnterDetails, Screen.PackageDetails ->
-
                                     Details(
                                         shown == Screen.EnterDetails,
-                                        navigate, api, token, currentMatch
+                                        navigate, api, token, currentMatch, cancel
                                     ) { notice = it }
+                                Screen.WaitPickup -> WaitPickup({
+                                    if (it == Screen.ConfirmPhoto) helperFlow = false
+                                    navigate(it)
+                                }) { notice = it }
+                                Screen.TakePhoto -> TakePhoto(parcelPhoto, { parcelPhoto = it }, {
+                                    if (it == Screen.RequestMeeting) helperFlow = true
+                                    navigate(it)
+                                }) { notice = it }
+                                Screen.ConfirmPhoto -> ConfirmPhoto(parcelPhoto, navigate) { notice = it }
+                                Screen.CancelMatch -> CancelMatch(
+                                    { navigate(Screen.CancelReason) }, { screen = cancelFrom }, navigate
+                                ) { notice = it }
+                                Screen.CancelReason -> CancelReason({
+                                    screen = Screen.MatchCancelled
+                                    if (currentMatch != null) {
+                                        notice = "Preview only: the server has not cancelled this match yet."
+                                    }
+                                }, { screen = Screen.CancelMatch }, navigate) { notice = it }
+                                Screen.MatchCancelled -> MatchCancelled(navigate) { notice = it }
+                                Screen.WaitMeeting -> WaitMeeting(navigate) { notice = it }
+                                Screen.RequestMeeting -> RequestMeeting({
+                                    meeting = it
+                                    navigate(Screen.MeetingConfirmed)
+                                }, navigate) { notice = it }
+                                Screen.MeetingRequest -> MeetingRequest(meeting, meetingNavigate) { notice = it }
+                                Screen.RequestChange -> RequestChange({
+                                    meeting = it
+                                    navigate(Screen.MeetingRequest)
+                                }, meeting, navigate) { notice = it }
+                                Screen.MeetingConfirmed -> MeetingConfirmed(meeting, meetingNavigate) { notice = it }
+                                Screen.MeetingSoon -> MeetingSoon({
+                                    navigate(if (helperFlow) Screen.ShowQr else Screen.ScanQr)
+                                }, meetingNavigate) { notice = it }
+                                Screen.ShowQr -> ShowQr(navigate) { notice = it }
+                                Screen.ScanQr -> ScanQr(navigate) { notice = it }
+                                Screen.PackageReceived -> PackageReceived(navigate) { notice = it }
+                                Screen.PackageDelivered -> PackageDelivered(navigate) { notice = it }
                             }
                         }
                     }
@@ -569,7 +638,7 @@ internal class Frame(val scale: Float, private val verticalScale: Float) {
     @Composable
     fun Field(label: String, y: Int, value: String, x: Int = 47, width: Int = 319, height: Int = 57,
               hint: String = label, hintColor: Color = Blue, hintWeight: FontWeight = FontWeight.Light,
-              shadow: Boolean = false, update: (String) -> Unit) {
+              shadow: Boolean = false, hintSize: Int = 16, update: (String) -> Unit) {
         val password = label == "Password"
         BasicTextField(
             value = value, onValueChange = update, singleLine = true,
@@ -586,7 +655,7 @@ internal class Frame(val scale: Float, private val verticalScale: Float) {
                 Box(Modifier.fillMaxSize().padding(horizontal = (13 * scale).dp),
                     contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(hint, color = hintColor, fontWeight = hintWeight,
-                        fontSize = (16 * scale).sp)
+                        fontSize = (hintSize * scale).sp, maxLines = 1)
                     input()
                 }
             },
@@ -862,6 +931,7 @@ private fun Frame.Match(
     navigate: (Screen) -> Unit,
     match: PickupMatch?,
     next: () -> Unit,
+    cancel: () -> Unit,
     notice: (String) -> Unit
 ) {
     Label("It’s a Match!", 20, 65, 373, 26, center = true)
@@ -878,7 +948,7 @@ private fun Frame.Match(
         if (match?.status == "MATCHED") next()
         else notice("This match is not active.")
     }
-    Link("Cancel this match.", 779, Pink) { notice("Cancelling a match is not available yet.") }
+    Link("Cancel this match.", 779, Pink, cancel)
     Navigation(navigate, notice, active = 1)
 }
 
@@ -889,6 +959,7 @@ private fun Frame.Details(
     api: PackoApi,
     token: String?,
     match: PickupMatch?,
+    cancel: () -> Unit,
     notice: (String) -> Unit
 ) {
     val matchId = match?.matchId
@@ -999,6 +1070,7 @@ private fun Frame.Details(
                             details = api.savePickupDetails(
                                 token, matchId, submitted
                             )
+                            navigate(Screen.WaitPickup)
                             notice("Pickup details sent successfully.")
                         } catch (e: CancellationException) {
                             throw e
@@ -1013,7 +1085,7 @@ private fun Frame.Details(
                 }
             }
         }
-        Link("Cancel this match", 783, Pink) { notice("Cancelling a match is not available yet.") }
+        Link("Cancel this match", 783, Pink, cancel)
     } else if (allowed && token != null && !loading && !loadFailed && details == null) {
         // Figma: "Waiting for Package Details"
         Label("Waiting for Package Details", 8, 98, 396, 26, center = true)
@@ -1026,7 +1098,7 @@ private fun Frame.Details(
         Label("You’ve been matched!", 100, 288, 260, 19, Color.Black, FontWeight.ExtraLight)
         Label("Waiting for their details.", 100, 332, 260, 19, Color.Black, FontWeight.ExtraLight)
         Link("Check again", 420) { retry++ }
-        Link("Cancel this match.", 446, Coral) { notice("Cancelling a match is not available yet.") }
+        Link("Cancel this match.", 446, Coral, cancel)
         val heart = area(178, 649, 284, 240).graphicsLayer(scaleX = -1f, rotationZ = 6.4f)
         Image(painterResource(R.drawable.waiting_mascot), null, heart, contentScale = ContentScale.FillBounds)
     } else {
@@ -1079,14 +1151,14 @@ private fun Frame.Details(
         ) {
             if (!loading) {
                 if (details == null) retry++
-                else navigate(Screen.Menu)
+                else navigate(Screen.TakePhoto)
             }
         }
 
         if (details != null) {
             Link("Refresh details", 772) { retry++ }
         }
-        Link("Cancel this match.", 737, Coral) { notice("Cancelling a match is not available yet.") }
+        Link("Cancel this match.", 737, Coral, cancel)
     }
 
     Navigation(navigate, notice, active = 1)
