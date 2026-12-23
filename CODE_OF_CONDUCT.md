@@ -1,6 +1,6 @@
 # Code of Conduct
 
-This policy applies to everyone participating in the Kargoroo project, including in issues, pull requests, reviews, and other project-managed spaces.
+This policy applies to everyone participating in the Packo project, including in issues, pull requests, reviews, and other project-managed spaces.
 
 ## Expected conduct
 

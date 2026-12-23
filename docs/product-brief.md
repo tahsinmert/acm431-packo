@@ -1,6 +1,6 @@
-# Kargoroo product brief
+# Packo product brief
 
-Kargoroo is a mobile app concept for university students who need help collecting a package. The design presentation shows examples of students using group chats to ask whether someone is already collecting from a particular carrier and can pick up another package. Kargoroo gives each request a place to manage the match, collection, and handover.
+Packo is a mobile app concept for university students who need help collecting a package. The design presentation shows examples of students using group chats to ask whether someone is already collecting from a particular carrier and can pick up another package. Packo gives each request a place to manage the match, collection, and handover.
 
 ## Participants
 
@@ -12,7 +12,7 @@ Kargoroo is a mobile app concept for university students who need help collectin
 | Step | What happens |
 | --- | --- |
 | Registration | Students sign up with personal and university details, then choose whether to request a pickup or offer help. |
-| Matching | Kargoroo automatically matches a requester and a helper who selected the same delivery company. |
+| Matching | Packo automatically matches a requester and a helper who selected the same delivery company. |
 | Pickup details | After matching, the requester shares the tracking number and any pickup code needed for collection with the matched helper. Third-party collection depends on the pickup location's rules. |
 | Collection | The helper collects the package and uploads a photo of the label showing the tracking number and barcode. The requester checks the photo on the transaction page. |
 | Meeting | The requester and helper agree on a place and time for the in-person handover. The prototypes explore two ways to do this. |
