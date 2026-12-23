@@ -626,7 +626,8 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
         } else if (signUp) {
             notice("Registration is not connected yet.")
         } else if (!loggingIn) {
-            onLogin(fields[0], fields[1])
+            // Klavyenin sona eklediği boşluk girişi bozmasın.
+            onLogin(fields[0].trim(), fields[1])
         }
     }
     if (!signUp) Link("Forgot your password?", 676, Gray) {
