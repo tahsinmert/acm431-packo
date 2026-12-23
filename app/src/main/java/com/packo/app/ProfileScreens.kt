@@ -28,8 +28,6 @@ import androidx.compose.foundation.Image
  * Bildirim anahtarı henüz bir yere kaydedilmiyor.
  */
 
-private val Muted = Color(0xFF6E6E73)
-private val Ink = Color(0xFF1E1E1E)
 private val RowDivider = Color(0xFFEEF1FD)
 private val Soft = Color(0xFFE4EBFE)
 private val Logout = Color(0xFFFF6868)
@@ -53,11 +51,11 @@ internal fun Frame.Profile(
 
     Box(card(24, 309, 364, 207, radius = 16, shadow = true))
     ListRow(R.drawable.profile_shield, "Trust & Credits", 24, 310, 364, 49, badge = "2/3 credits") {
-        notice("Trust & Credits is not available yet.")
+        navigate(Screen.Standing)
     }
     ListRow(R.drawable.profile_help, "Help Center", 24, 359, 364, 49) { navigate(Screen.Help) }
     ListRow(R.drawable.profile_list, "Parcel History", 24, 409, 364, 49) {
-        notice("Parcel history is not available yet.")
+        navigate(Screen.ParcelHistory)
     }
     ListRow(R.drawable.profile_gear, "App Settings", 24, 459, 364, 48, divider = false) { navigate(Screen.Settings) }
 
@@ -125,7 +123,7 @@ internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit
     Label("Kuzey 2 Kız..", 205, 426, 100, 16, Blue, FontWeight.Light)
     Image(painterResource(R.drawable.faq_chevron), null, area(317, 432, 15, 10))
 
-    Box(area(62, 470, 286, 40).clickable(role = Role.Button) { notice("Parcel history is not available yet.") })
+    Box(area(62, 470, 286, 40).clickable(role = Role.Button) { navigate(Screen.ParcelHistory) })
     Label("Parcel History", 80, 480, 140, 14)
     Image(painterResource(R.drawable.faq_chevron), null, area(317, 489, 15, 10).rotate(-90f))
 
