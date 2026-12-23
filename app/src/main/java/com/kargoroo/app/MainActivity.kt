@@ -121,7 +121,7 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
     var pollRetry by remember { mutableStateOf(0) }
 
     val api = remember {
-        PackoApi { expiredToken ->
+        PackoApi { expiredToken: String ->
             if (token == expiredToken) {
                 token = null
                 activeAccount = null
