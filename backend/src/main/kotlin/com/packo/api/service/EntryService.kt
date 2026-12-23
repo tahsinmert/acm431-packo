@@ -61,6 +61,7 @@ class EntryService(private val db: Database, private val config: AppConfig) {
         }
 
         // 4) Eşleşme motoru (Üye 3): önce firma kilidi, sonra kendi kaydımız, sonra eşleşme.
+        AccountGuard.onCreate(c, studentId, kind)
         MatchingEngine.lockCarrier(c, carrierId)
         c.update(
             "INSERT INTO ${kind.table} (id, student_id, carrier_id, created_at) VALUES (?, ?, ?, clock_timestamp())",
