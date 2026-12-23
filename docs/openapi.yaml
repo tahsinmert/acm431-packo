@@ -206,6 +206,57 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /v1/matches/{id}/pickup-details:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Matches]
+      operationId: getPickupDetails
+      summary: Read package pickup details
+      description: |
+        Only the requester and helper of an active MATCHED
+        record can read the details.
+      responses:
+        '200':
+          $ref: '#/components/responses/PickupDetailsSuccess'
+        '400':
+          $ref: '#/components/responses/InvalidId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PickupDetailsUnavailable'
+    put:
+      tags: [Matches]
+      operationId: savePickupDetails
+      summary: Create or update package pickup details
+      description: |
+        Only the requester of an active MATCHED record may
+        create or update its details. Values are encrypted
+        at rest. A repeated PUT updates the same record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickupDetails'
+            example:
+              trackingCode: TEST-98765
+              pickupCode: '1234'
+              notes: Demo package
+      responses:
+        '200':
+          $ref: '#/components/responses/PickupDetailsSuccess'
+        '400':
+          description: Invalid match ID or invalid details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PickupDetailsUnavailable'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -230,8 +281,7 @@ components:
         scoped to the authenticated student and create operation. While a key is
         retained, a replay with the same carrier returns the original 201 and
         resource ID, including when requests arrive concurrently. Reusing that
-        key with a different carrier returns 409. The retention window is an
-        open implementation decision.
+        key with a different carrier returns 409. The retention window is 24 hours in the current implementation.
       schema:
         type: string
         format: uuid
@@ -246,6 +296,23 @@ components:
           example:
             carrierId: c632736d-a73e-4cd8-bd55-229eae59504b
   responses:
+    PickupDetailsSuccess:
+      description: Current package pickup details.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PickupDetails'
+    PickupDetailsUnavailable:
+      description: Match or details unavailable, inactive, or access denied.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
     InvalidCreation:
       description: Invalid body or idempotency key, or the carrier is unavailable.
       content:
@@ -313,6 +380,25 @@ components:
             code: IDEMPOTENCY_KEY_REUSED
             requestId: req_123
   schemas:
+    PickupDetails:
+      type: object
+      required: [trackingCode, pickupCode]
+      additionalProperties: false
+      properties:
+        trackingCode:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Non-blank package tracking code.
+        pickupCode:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Non-blank package collection code.
+        notes:
+          type: [string, 'null']
+          maxLength: 500
+          description: Optional collection instructions.
     CarrierSelection:
       type: object
       required: [carrierId]
@@ -353,7 +439,7 @@ components:
           format: uuid
         status:
           type: string
-          enum: [OPEN, MATCHED]
+          enum: [OPEN, MATCHED, CANCELLED]
         matchId:
           type: [string, 'null']
           format: uuid
@@ -367,9 +453,14 @@ components:
           matchId:
             type: string
       else:
-        properties:
-          matchId:
-            type: 'null'
+        if:
+          properties:
+            status:
+              const: OPEN
+        then:
+          properties:
+            matchId:
+              type: 'null'
     PickupRequest:
       allOf:
         - $ref: '#/components/schemas/PickupRequestCreated'
@@ -390,7 +481,7 @@ components:
           format: uuid
         status:
           type: string
-          enum: [MATCHED]
+          enum: [MATCHED, COLLECTED, DELIVERED, CANCELLED]
         viewerRole:
           type: string
           enum: [REQUESTER, HELPER]
