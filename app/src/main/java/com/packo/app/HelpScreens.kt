@@ -27,24 +27,19 @@ import androidx.compose.ui.unit.sp
  * ÜYE 1 — Yardım Merkezi ve sık sorulan sorular (Figma: "Help Center" ve "FQA").
  *
  * Şikâyet, itiraz ve kredi işlemlerinin backend'i yok. Şikâyet uyarısı ve
- * "Your reports" kartı tasarımdaki örnek içerik; dokununca bu söylenir.
+ * "Your reports" kartı tasarımdaki örnek içeriktir.
  */
 
-private val Muted = Color(0xFF6E6E73)
-private val Ink = Color(0xFF1E1E1E)
 private val Alert = Color(0x4DFF6868)
 
 @Composable
-internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
-    val soon: (String) -> Unit = { notice("$it is not available yet.") }
-    val sample = { notice("This report is sample content from the design.") }
-
+internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, report: (Int) -> Unit, notice: (String) -> Unit) {
     Box(area(8, 4, 44, 44).clickable(role = Role.Button) { navigate(Screen.Menu) })
     Icon(R.drawable.help_back, 17, 13, 26)
     Label("Help Center", 20, 96, 372, 32, center = true)
 
     Box(area(24, 177, 364, 58).clip(RoundedCornerShape((16 * scale).dp)).background(Alert)
-        .clickable(role = Role.Button, onClick = sample))
+        .clickable(role = Role.Button) { navigate(Screen.TellSide) })
     Icon(R.drawable.help_warning, 38, 195, 22)
     Label("A report about you needs a reply", 72, 189, 275, 14, Ink)
     Label("Msjus · damaged box · 47h left", 72, 207, 275, 13, Muted, FontWeight.Normal)
@@ -52,22 +47,22 @@ internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, notice: (String) -> Un
 
     Label("Report something & FQA", 24, 255, 364, 16, Blue, FontWeight.SemiBold)
     Box(card(24, 290, 364, 207, radius = 16))
-    ListRow(R.drawable.help_box, "A package was damaged, wrong or missing", 24, 291, 364, 60) { soon("Reporting") }
-    ListRow(R.drawable.help_clock, "Someone didn't show up", 24, 351, 364, 49) { soon("Reporting") }
+    ListRow(R.drawable.help_box, "A package was damaged, wrong or missing", 24, 291, 364, 60) { report(0) }
+    ListRow(R.drawable.help_clock, "Someone didn't show up", 24, 351, 364, 49) { report(3) }
     ListRow(R.drawable.help_frown, "Someone behaved inappropriately", 24, 400, 364, 50,
-        divider = false, iconTint = Blue) { soon("Reporting") }
+        divider = false, iconTint = Blue) { report(4) }
     ListRow(R.drawable.help_chat, "FQA", 24, 450, 364, 46, divider = false) { navigate(Screen.Faq) }
 
     Label("Credits and decisions", 24, 516, 364, 16, Blue, FontWeight.SemiBold)
     Box(card(24, 551, 376, 149, radius = 16))
-    ListRow(R.drawable.help_plus, "Ask for a credit exception", 24, 552, 376, 49) { soon("Credit exceptions") }
-    ListRow(R.drawable.help_scale, "Appeal a decision", 24, 601, 376, 49) { soon("Appeals") }
-    ListRow(R.drawable.help_book, "Community Rules", 24, 650, 376, 49, divider = false) { soon("Community Rules") }
+    ListRow(R.drawable.help_plus, "Ask for a credit exception", 24, 552, 376, 49) { navigate(Screen.CreditException) }
+    ListRow(R.drawable.help_scale, "Appeal a decision", 24, 601, 376, 49) { navigate(Screen.Appeal) }
+    ListRow(R.drawable.help_book, "Community Rules", 24, 650, 376, 49, divider = false) { navigate(Screen.CommunityRules) }
 
     Label("Your reports", 24, 715, 364, 16, Blue, FontWeight.SemiBold)
     Box(card(24, 750, 364, 60, radius = 16))
     ListRow(R.drawable.help_report, "#PK-2041 ·\nDamaged box", 24, 751, 364, 58,
-        badge = "Under review", divider = false, action = sample)
+        badge = "Under review", divider = false, action = { navigate(Screen.ReportStatus) })
 
     Navigation(navigate, notice, active = 2)
 }

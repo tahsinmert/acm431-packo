@@ -104,7 +104,9 @@ private fun Modifier.mirror() = scale(scaleX = -1f, scaleY = 1f)
 internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails, Profile, Settings, Help, Faq, ForgotPassword, Verification, NewPassword,
     WaitPickup, TakePhoto, ConfirmPhoto, CancelMatch, CancelReason, MatchCancelled,
     RequestMeeting, WaitMeeting, MeetingRequest, RequestChange, MeetingConfirmed, MeetingSoon,
-    ShowQr, ScanQr, PackageReceived, PackageDelivered }
+    ShowQr, ScanQr, PackageReceived, PackageDelivered,
+    ParcelHistory, Standing, CommunityRules, OutOfCredits, MissedMeeting, CollectingPaused,
+    Suspended, Closed, Report, ReportStatus, TellSide, CreditException, Appeal }
 
 private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp,
     Screen.ForgotPassword, Screen.Verification, Screen.NewPassword)
@@ -151,6 +153,9 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
     // Teslim sonunda paketi getiren QR gösterir, paket sahibi okutur.
     var helperFlow by rememberSaveable { mutableStateOf(false) }
     var changeFrom by rememberSaveable { mutableStateOf(Screen.MeetingRequest) }
+    var historyFrom by rememberSaveable { mutableStateOf(Screen.Profile) }
+    var rulesFrom by rememberSaveable { mutableStateOf(Screen.Standing) }
+    var reportKind by rememberSaveable { mutableStateOf(0) }
 
     val endSession = {
         sessionStore.clear()
@@ -174,6 +179,9 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
 
     val navigate: (Screen) -> Unit = {
         if (!submitting) {
+            // Geri dönüşü açıldığı yere göre değişen ekranlar.
+            if (it == Screen.ParcelHistory && screen != it) historyFrom = screen
+            if (it == Screen.CommunityRules && screen != it) rulesFrom = screen
             val operation = submission
             screen = if (it == Screen.Request || it == Screen.Offer) {
                 when {
@@ -456,6 +464,13 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
             Screen.MeetingSoon -> Screen.MeetingConfirmed
             Screen.ShowQr, Screen.ScanQr -> Screen.MeetingSoon
             Screen.PackageReceived, Screen.PackageDelivered -> Screen.Menu
+            Screen.ParcelHistory -> historyFrom
+            Screen.Standing -> Screen.Profile
+            Screen.CommunityRules -> rulesFrom
+            Screen.OutOfCredits, Screen.MissedMeeting, Screen.CollectingPaused,
+            Screen.Suspended, Screen.Closed -> Screen.Standing
+            Screen.Report, Screen.ReportStatus, Screen.TellSide,
+            Screen.CreditException, Screen.Appeal -> Screen.Help
         }
     }
     MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Background)) {
@@ -501,7 +516,10 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                                     }
                                 }) { notice = it }
                                 Screen.Settings -> Settings(navigate) { notice = it }
-                                Screen.Help -> HelpCenter(navigate) { notice = it }
+                                Screen.Help -> HelpCenter(navigate, {
+                                    reportKind = it
+                                    navigate(Screen.Report)
+                                }) { notice = it }
                                 Screen.Faq -> Faq(navigate) { notice = it }
                                 Screen.ForgotPassword -> ForgotPassword(navigate) { notice = it }
                                 Screen.Verification -> Verification(navigate) { notice = it }
@@ -561,6 +579,19 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                                 Screen.ScanQr -> ScanQr(navigate) { notice = it }
                                 Screen.PackageReceived -> PackageReceived(navigate) { notice = it }
                                 Screen.PackageDelivered -> PackageDelivered(navigate) { notice = it }
+                                Screen.ParcelHistory -> ParcelHistory({ screen = historyFrom }, navigate) { notice = it }
+                                Screen.Standing -> Standing(navigate) { notice = it }
+                                Screen.CommunityRules -> CommunityRules({ screen = rulesFrom }, navigate) { notice = it }
+                                Screen.OutOfCredits -> OutOfCredits(navigate) { notice = it }
+                                Screen.MissedMeeting -> MissedMeeting(navigate) { notice = it }
+                                Screen.CollectingPaused -> CollectingPaused(navigate) { notice = it }
+                                Screen.Suspended -> Suspended(navigate) { notice = it }
+                                Screen.Closed -> Closed(navigate) { notice = it }
+                                Screen.Report -> Report(reportKind, navigate) { notice = it }
+                                Screen.ReportStatus -> ReportStatus(navigate) { notice = it }
+                                Screen.TellSide -> TellSide(navigate) { notice = it }
+                                Screen.CreditException -> CreditException(navigate) { notice = it }
+                                Screen.Appeal -> Appeal(navigate) { notice = it }
                             }
                         }
                     }
@@ -586,7 +617,7 @@ private fun screenAfterLogin(pickup: SavedPickup?): Screen = when {
     else -> Screen.Request
 }
 
-internal class Frame(val scale: Float, private val verticalScale: Float) {
+internal class Frame(val scale: Float, val verticalScale: Float) {
     fun area(x: Number, y: Number, width: Number, height: Number) = Modifier
         .offset((x.toFloat() * scale).dp, (y.toFloat() * verticalScale).dp)
         .size((width.toFloat() * scale).dp, (height.toFloat() * scale).dp)
@@ -709,7 +740,7 @@ internal class Frame(val scale: Float, private val verticalScale: Float) {
                     0 -> navigate(Screen.Menu)
                     2 -> navigate(Screen.Help)
                     3 -> navigate(Screen.Profile)
-                    else -> notice("${labels[index]} is outside this UI preview.")
+                    else -> navigate(Screen.ParcelHistory)
                 }
             }, contentAlignment = Alignment.Center) {
                 Image(painterResource(icon), labels[index], Modifier.size((25 * scale).dp))
@@ -789,7 +820,7 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
 }
 
 @Composable
-private fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+internal fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     Label("Hi Msjus!", 27, 91, 365, 52)
     Label("What would you like to do today?", 32, 157, 360, 15, Blue, FontWeight.Light)
     Art(R.drawable.menu_mascot, 238, 196, 127, 163)
@@ -802,6 +833,9 @@ private fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     Art(R.drawable.menu_hand, 314, 229, 88, 84)
     Label("My Requests", 19, 515, 230, 22)
     Label("›", 373, 505, 24, 32)
+    Box(area(19, 505, 375, 46).clickable(role = Role.Button, onClickLabel = "Parcel history") {
+        navigate(Screen.ParcelHistory)
+    })
     listOf(
         Triple("DHL", "Picked up by the collector.", "In Progress"),
         Triple("HepsiJet", "Collected • 12 Oct 2026", "Collected"),
