@@ -1,4 +1,4 @@
-# Her push ve PR'da backend testlerini çalıştırır ve Android uygulamasını derler.
+# Her push ve PR'da backend ve Android testlerini çalıştırır, uygulamayı derler.
 # Sonuçlar GitHub'da "Actions" sekmesinde ve PR sayfasında görünür.
 name: CI
 
@@ -32,7 +32,7 @@ jobs:
           path: backend/build/reports/tests/test
 
   android:
-    name: Android derlemesi
+    name: Android testleri ve derlemesi
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -42,4 +42,4 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew :app:assembleDebug --no-daemon
+      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
