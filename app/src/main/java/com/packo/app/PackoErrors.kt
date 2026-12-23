@@ -52,6 +52,13 @@ fun errorMessage(error: Throwable, fallback: String): String {
         "IDEMPOTENCY_KEY_REUSED" -> "This request was already used. Please try again."
         "INVALID_REQUEST" -> "Some information is not valid. Please check and retry."
         "TOO_MANY_ATTEMPTS" -> "Too many attempts. Please wait 15 minutes."
+        "ACCOUNT_EXISTS" -> "An account with this mail or student number already exists."
+        "INVALID_CODE" -> "The code is wrong or expired. Please request a new one."
+        "MAIL_UNAVAILABLE" -> "The server cannot send e-mail yet."
+        "NO_CREDITS" -> "You have no request credits left."
+        "ACCOUNT_SUSPENDED" -> "Your account is suspended."
+        "COLLECTING_PAUSED" -> "Collecting is paused for your account."
+        "CASE_EXISTS" -> "You have already sent this."
         "NOT_FOUND" -> "This record could not be found."
         else -> fallback
     }

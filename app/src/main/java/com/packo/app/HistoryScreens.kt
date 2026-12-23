@@ -20,7 +20,7 @@ import androidx.compose.ui.window.Dialog
 
 /*
  * Kargo geçmişi (Figma: "parcel history" ve "Parcel Information").
- * Yalnızca arayüz: kayıtlar tasarımdaki örneklerdir.
+ * Kayıtlar sunucudan gelir; önizlemede tasarımdaki örnekler görünür. Fotoğraf henüz yok.
  */
 
 private data class Parcel(
@@ -40,7 +40,13 @@ internal fun Frame.ParcelHistory(back: () -> Unit, navigate: (Screen) -> Unit, n
     var selected by remember { mutableStateOf<Parcel?>(null) }
 
     Label("Parcel History", 16, 97, 380, 32, center = true)
-    Parcels.forEachIndexed { index, parcel ->
+    val account = LocalAccount.current
+    val parcels = account?.history?.take(5)?.map {
+        Parcel(it.partner, it.carrier, it.status.lowercase().replaceFirstChar(Char::uppercase), "-",
+            formatTime(it.updatedAt), it.email ?: "-")
+    } ?: Parcels
+    if (parcels.isEmpty()) Label("No parcels yet.", 16, 280, 380, 16, Blue, FontWeight.Light, center = true)
+    parcels.forEachIndexed { index, parcel ->
         val x = 41 - index * 2
         val y = 258 + index * 91
         Box(card(x, y, 310, 66).clickable(role = Role.Button) { selected = parcel })
