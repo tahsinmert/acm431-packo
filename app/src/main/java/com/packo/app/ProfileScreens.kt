@@ -1,5 +1,12 @@
 package com.packo.app
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,9 +30,7 @@ import androidx.compose.foundation.Image
 /*
  * ÜYE 1 — Profil ve uygulama ayarları (Figma: "My Profile" ve "app settings").
  *
- * Backend'de profil bilgisi yok: yalnızca oturumdaki öğrenci numarası gerçek.
- * Ad, e-posta, kredi, telefon ve yurt tasarımdaki örnek değerler.
- * Bildirim anahtarı henüz bir yere kaydedilmiyor.
+ * Veriler LocalAccount'tan gelir; önizlemede tasarımdaki örnek değerler görünür.
  */
 
 private val RowDivider = Color(0xFFEEF1FD)
@@ -40,17 +45,23 @@ internal fun Frame.Profile(
     logout: () -> Unit,
     notice: (String) -> Unit,
 ) {
+    val account = LocalAccount.current
+    val me = account?.profile
+    val name = if (account == null) "Msjus" else me?.let { "${it.firstName} ${it.lastName}" }.orEmpty()
+    val mail = if (account == null) "msjus@std.yeditepe.edu.tr" else me?.email.orEmpty()
+    val credits = if (account == null) "2/3 credits" else account.standing?.let { "${it.credits}/${it.maxCredits} credits" }
+
     Label("My Profile", 20, 96, 372, 32, center = true)
 
     Box(area(39, 178, 64, 64).background(Soft, CircleShape), contentAlignment = Alignment.Center) {
-        Text("M", color = Blue, fontSize = (26 * scale).sp, fontWeight = FontWeight.ExtraBold, fontFamily = Inter)
+        Text(name.take(1), color = Blue, fontSize = (26 * scale).sp, fontWeight = FontWeight.ExtraBold, fontFamily = Inter)
     }
-    Label("Msjus", 123, 182, 260, 20, Ink, FontWeight.SemiBold)
-    Label("msjus@std.yeditepe.edu.tr", 123, 206, 260, 13, Muted, FontWeight.Normal)
+    Label(name, 123, 182, 260, 20, Ink, FontWeight.SemiBold)
+    Label(mail, 123, 206, 260, 13, Muted, FontWeight.Normal)
     Label("Student no. ${studentNumber ?: "20230123"}", 123, 223, 260, 13, Muted, FontWeight.Normal)
 
     Box(card(24, 309, 364, 207, radius = 16, shadow = true))
-    ListRow(R.drawable.profile_shield, "Trust & Credits", 24, 310, 364, 49, badge = "2/3 credits") {
+    ListRow(R.drawable.profile_shield, "Trust & Credits", 24, 310, 364, 49, badge = credits) {
         navigate(Screen.Standing)
     }
     ListRow(R.drawable.profile_help, "Help Center", 24, 359, 364, 49) { navigate(Screen.Help) }
@@ -105,22 +116,34 @@ internal fun Frame.ListRow(
 
 @Composable
 internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
-    var notifications by rememberSaveable { mutableStateOf(false) }
+    val account = LocalAccount.current
+    val me = account?.profile
+    var sample by rememberSaveable { mutableStateOf(false) }
+    val notifications = if (account == null) sample else me?.notifications == true
+    val phone = if (account == null) "+905492164875" else me?.phone ?: "Add"
+    val dorm = if (account == null) "Kuzey 2 Kız.." else me?.dorm?.let { if (it.length > 13) it.take(12) + ".." else it } ?: "Add"
+    // Düzenlenen alanın JSON adı; null ise pencere kapalı.
+    var editing by remember { mutableStateOf<String?>(null) }
 
     Label("App Settings", 20, 96, 372, 30, center = true)
     Box(card(46, 269, 318, 300))
 
     Label("Notifications", 80, 300, 130, 14)
     // Dokunma alanı görünen anahtardan büyük.
-    Box(area(200, 290, 56, 38).toggleable(notifications, role = Role.Switch) { notifications = it })
+    Box(area(200, 290, 56, 38).toggleable(notifications, role = Role.Switch) {
+        if (account == null) sample = it
+        else account.update(org.json.JSONObject().put("notificationsEnabled", it))
+    })
     Box(area(207, 298, 42, 21).background(if (notifications) Soft else Track, CircleShape))
     Box(area(if (notifications) 232 else 208, 299, 18, 18).background(Blue, CircleShape))
 
     Label("Phone Number", 80, 370, 130, 14)
-    Label("+905492164875", 210, 372, 130, 16, Blue, FontWeight.Light)
+    Label(phone, 210, 372, 130, 16, Blue, FontWeight.Light)
+    if (account != null) Box(area(200, 362, 150, 38).clickable(role = Role.Button) { editing = "phone" })
 
     Label("My Dorm", 80, 426, 130, 14)
-    Label("Kuzey 2 Kız..", 205, 426, 100, 16, Blue, FontWeight.Light)
+    Label(dorm, 205, 426, 110, 16, Blue, FontWeight.Light)
+    if (account != null) Box(area(200, 418, 150, 38).clickable(role = Role.Button) { editing = "dorm" })
     Image(painterResource(R.drawable.faq_chevron), null, area(317, 432, 15, 10))
 
     Box(area(62, 470, 286, 40).clickable(role = Role.Button) { navigate(Screen.ParcelHistory) })
@@ -133,4 +156,19 @@ internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit
     }
 
     Navigation(navigate, notice, active = 3)
+
+    editing?.let { field ->
+        var value by remember(field) { mutableStateOf((if (field == "phone") me?.phone else me?.dorm).orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(if (field == "phone") "Phone Number" else "My Dorm") },
+            text = { OutlinedTextField(value, { value = it.take(if (field == "phone") 20 else 80) }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (value.isNotBlank()) account?.update(org.json.JSONObject().put(field, value.trim()))
+                    editing = null
+                }) { Text("Save") }
+            },
+        )
+    }
 }

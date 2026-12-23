@@ -38,12 +38,21 @@ internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, report: (Int) -> Unit,
     Icon(R.drawable.help_back, 17, 13, 26)
     Label("Help Center", 20, 96, 372, 32, center = true)
 
-    Box(area(24, 177, 364, 58).clip(RoundedCornerShape((16 * scale).dp)).background(Alert)
-        .clickable(role = Role.Button) { navigate(Screen.TellSide) })
-    Icon(R.drawable.help_warning, 38, 195, 22)
-    Label("A report about you needs a reply", 72, 189, 275, 14, Ink)
-    Label("Msjus · damaged box · 47h left", 72, 207, 275, 13, Muted, FontWeight.Normal)
-    Icon(R.drawable.help_warning_chevron, 356, 197, 18)
+    val account = LocalAccount.current
+    val toReply = account?.cases?.firstOrNull {
+        it.type == "REPORT" && !it.openedByMe && it.reply == null && it.status == "UNDER_REVIEW"
+    }
+    val mine = account?.cases?.firstOrNull { it.type == "REPORT" && it.openedByMe }
+
+    if (account == null || toReply != null) {
+        Box(area(24, 177, 364, 58).clip(RoundedCornerShape((16 * scale).dp)).background(Alert)
+            .clickable(role = Role.Button) { navigate(Screen.TellSide) })
+        Icon(R.drawable.help_warning, 38, 195, 22)
+        Label("A report about you needs a reply", 72, 189, 275, 14, Ink)
+        Label(if (account == null) "Msjus · damaged box · 47h left"
+            else "${millisUntil(toReply?.replyDue) / 3_600_000}h left to reply", 72, 207, 275, 13, Muted, FontWeight.Normal)
+        Icon(R.drawable.help_warning_chevron, 356, 197, 18)
+    }
 
     Label("Report something & FQA", 24, 255, 364, 16, Blue, FontWeight.SemiBold)
     Box(card(24, 290, 364, 207, radius = 16))
@@ -59,10 +68,13 @@ internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, report: (Int) -> Unit,
     ListRow(R.drawable.help_scale, "Appeal a decision", 24, 601, 376, 49) { navigate(Screen.Appeal) }
     ListRow(R.drawable.help_book, "Community Rules", 24, 650, 376, 49, divider = false) { navigate(Screen.CommunityRules) }
 
-    Label("Your reports", 24, 715, 364, 16, Blue, FontWeight.SemiBold)
-    Box(card(24, 750, 364, 60, radius = 16))
-    ListRow(R.drawable.help_report, "#PK-2041 ·\nDamaged box", 24, 751, 364, 58,
-        badge = "Under review", divider = false, action = { navigate(Screen.ReportStatus) })
+    if (account == null || mine != null) {
+        Label("Your reports", 24, 715, 364, 16, Blue, FontWeight.SemiBold)
+        Box(card(24, 750, 364, 60, radius = 16))
+        ListRow(R.drawable.help_report, if (mine == null) "#PK-2041 ·\nDamaged box" else "#${mine.id.take(6).uppercase()}", 24, 751, 364, 58,
+            badge = if (mine == null || mine.status == "UNDER_REVIEW") "Under review"
+                else mine.status.lowercase().replaceFirstChar(Char::uppercase), divider = false, action = { navigate(Screen.ReportStatus) })
+    }
 
     Navigation(navigate, notice, active = 2)
 }

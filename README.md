@@ -10,7 +10,7 @@
 
 Packo is a mobile app concept that connects a student who cannot collect a package with a student who can collect it on their behalf. The two students coordinate an in-person handover and confirm receipt with a QR code.
 
-**Project stage:** Early development. An Android app (Kotlin, Jetpack Compose) and a Kotlin backend (Ktor, PostgreSQL) support login, carrier matching and sharing package details. Photos, meetings and QR handover are not built yet.
+**Project stage:** Early development. An Android app (Kotlin, Jetpack Compose) and a Kotlin backend (Ktor, PostgreSQL) support accounts, carrier matching, sharing package details, profile, history, credits and reports. Photos, meetings and QR handover are screens only.
 
 [Current status](#current-status) · [Run locally](#run-locally) · [Product overview](#product-overview) · [Pickup workflow](#pickup-workflow) · [Handover verification](#handover-verification) · [Conceptual data model](#conceptual-data-model) · [Development plan](#development-plan) · [Working as a team](#working-as-a-team)
 

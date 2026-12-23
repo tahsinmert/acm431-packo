@@ -3,6 +3,8 @@ package com.packo.app
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class Tokens(val access: String, val refresh: String)
+
 data class Carrier(
     val carrierId: String,
     val name: String
@@ -35,17 +37,25 @@ class PackoApi(
     private fun entryPath(offer: Boolean) =
         if (offer) "/v1/help-offers" else "/v1/pickup-requests"
 
-    suspend fun login(
-        studentNumber: String,
-        password: String
-    ): String {
-        val body = JSONObject()
-            .put("studentNumber", studentNumber)
-            .put("password", password)
+    var renew: (suspend (String) -> String?)?
+        get() = client.renew
+        set(value) { client.renew = value }
 
-        val response = client.request("POST", "/dev/login", body = body)
+    suspend fun send(method: String, path: String, token: String? = null, body: JSONObject? = null): String =
+        client.request(method, path, token, body)
 
-        return JSONObject(response).getString("accessToken")
+    suspend fun login(studentNumber: String, password: String): Tokens =
+        tokens("/auth/login", JSONObject().put("studentNumber", studentNumber).put("password", password))
+
+    suspend fun tokens(path: String, body: JSONObject): Tokens {
+        val result = JSONObject(client.request("POST", path, body = body))
+        return Tokens(result.getString("accessToken"), result.getString("refreshToken"))
+    }
+
+    /** Kayıt veya parola kodu ister; geliştirme modunda kod yanıtta gelir. */
+    suspend fun requestCode(path: String, body: JSONObject): String? {
+        val result = JSONObject(client.request("POST", path, body = body))
+        return if (result.isNull("devCode")) null else result.getString("devCode")
     }
 
     suspend fun carriers(token: String): List<Carrier> {
