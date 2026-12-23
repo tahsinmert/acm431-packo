@@ -47,6 +47,19 @@ fun Route.entryRoutes(kind: EntryKind, path: String, service: EntryService) {
             }
         }
 
+        get("/active/{carrierId}") {
+            val studentId = call.studentId()
+            val carrierId = parseUuid(
+                call.parameters["carrierId"]
+            )
+
+            call.respond(withContext(Dispatchers.IO) {
+                service.listActiveEntries(
+                    studentId, kind, carrierId
+                )
+            })
+        }
+
         get("/{id}") {
             val studentId = call.studentId()
             val id = parseUuid(call.parameters["id"])
