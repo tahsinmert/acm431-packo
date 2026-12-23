@@ -29,9 +29,6 @@ data class PickupDetails(
     val notes: String? = null
 )
 
-class PackoApiException(val statusCode: Int) :
-    RuntimeException("API error: $statusCode")
-
 class PackoApi(
     private val onSessionExpired: (String) -> Unit = {}
 ) {
@@ -226,7 +223,10 @@ class PackoApi(
                 }
             }
             if (status !in 200..299) {
-                throw PackoApiException(status)
+                throw parseApiError(
+                    status,
+                    connection.errorStream?.bufferedReader()?.use { it.readText() }
+                )
             }
 
             connection.inputStream.bufferedReader().use {
