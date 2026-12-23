@@ -35,3 +35,27 @@ suspend fun readCarrierSelection(call: ApplicationCall): UUID {
     }
     return parseUuid(selection.carrierId)
 }
+
+
+suspend fun readPickupDetails(call: ApplicationCall): PickupDetailsDto {
+    val details = try {
+        AppJson.decodeFromString<PickupDetailsDto>(call.receiveText())
+    } catch (e: SerializationException) {
+        throw invalidRequest()
+    } catch (e: IllegalArgumentException) {
+        throw invalidRequest()
+    }
+
+    if (details.trackingCode.isBlank() ||
+        details.trackingCode.length > 128 ||
+        details.pickupCode.isBlank() ||
+        details.pickupCode.length > 128 ||
+        (details.notes?.length ?: 0) > 500
+    ) throw invalidRequest()
+
+    return details.copy(
+        trackingCode = details.trackingCode.trim(),
+        pickupCode = details.pickupCode.trim(),
+        notes = details.notes?.trim()?.takeIf { it.isNotEmpty() }
+    )
+}
