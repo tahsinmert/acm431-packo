@@ -171,6 +171,60 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /v1/pickup-requests/active/{carrierId}:
+    get:
+      tags: [Pickup requests]
+      operationId: listActiveRequests
+      summary: List owned active entries for recovery
+      parameters:
+        - name: carrierId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Active entry IDs, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+        "400":
+          $ref: "#/components/responses/InvalidId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/help-offers/active/{carrierId}:
+    get:
+      tags: [Help offers]
+      operationId: listActiveOffers
+      summary: List owned active entries for recovery
+      parameters:
+        - name: carrierId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Active entry IDs, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+        "400":
+          $ref: "#/components/responses/InvalidId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /v1/matches/{id}:
     parameters:
       - $ref: '#/components/parameters/ResourceId'

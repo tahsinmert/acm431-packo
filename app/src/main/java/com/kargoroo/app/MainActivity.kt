@@ -176,7 +176,51 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
 
         val age = System.currentTimeMillis() - operation.createdAt
         if (age < 0 || age >= 24 * 60 * 60 * 1000L) {
-            notice = "This pending operation is too old to retry safely."
+            submitting = true
+
+            scope.launch {
+                try {
+                    val entries = api.activeEntries(
+                        sessionToken, offer, carrierId
+                    )
+
+                    if (token != sessionToken) return@launch
+
+                    if (entries.isEmpty()) {
+                        if (recoveryStore.clear(account)) {
+                            submission = null
+                            currentMatch = null
+                            notice = "No active pickup found. Select a company and try again."
+                        } else {
+                            notice = "Unable to reset recovery information."
+                        }
+                    } else {
+                        val recovered = operation.copy(
+                            entryId = entries.first()
+                        )
+
+                        if (recoveryStore.save(account, recovered)) {
+                            submission = recovered
+                            currentMatch = null
+                            screen = Screen.Waiting
+                            notice = if (entries.size > 1)
+                                "Multiple active pickups found. Resuming the newest one."
+                            else "Existing active pickup recovered."
+                        } else {
+                            notice = "Unable to save recovery information."
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (token == sessionToken) {
+                        notice = "Recovery failed. Please retry."
+                    }
+                } finally {
+                    submitting = false
+                }
+            }
+
             return@submit
         }
 
@@ -265,9 +309,30 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
 
         while (true) {
             try {
-                val status = api.getEntryStatus(
-                    sessionToken, operation.offer, id
-                )
+                val status = try {
+                    api.getEntryStatus(
+                        sessionToken, operation.offer, id
+                    )
+                } catch (e: PackoApiException) {
+                    if (e.statusCode != 404) throw e
+
+                    if (token != sessionToken)
+                        return@LaunchedEffect
+
+                    val account = activeAccount
+                        ?: return@LaunchedEffect
+
+                    if (!recoveryStore.clear(account)) {
+                        pollMessage = "Recovery reset failed. Tap Check now."
+                        return@LaunchedEffect
+                    }
+
+                    submission = null
+                    currentMatch = null
+                    notice = "Your previous pickup is no longer available."
+                    screen = Screen.Menu
+                    return@LaunchedEffect
+                }
 
                 if (status.status == "CANCELLED") {
                     activeAccount?.let { recoveryStore.clear(it) }

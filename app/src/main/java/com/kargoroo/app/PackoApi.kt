@@ -90,6 +90,23 @@ class PackoApi(
         )
     }
 
+    suspend fun activeEntries(
+        token: String,
+        offer: Boolean,
+        carrierId: String
+    ): List<String> {
+        val path = if (offer) "/v1/help-offers"
+                   else "/v1/pickup-requests"
+
+        val result = JSONArray(
+            request("GET", "$path/active/$carrierId", token)
+        )
+
+        return List(result.length()) {
+            result.getString(it)
+        }
+    }
+
     suspend fun getEntryStatus(
         token: String,
         offer: Boolean,
