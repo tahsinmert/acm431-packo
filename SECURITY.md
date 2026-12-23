@@ -1,6 +1,6 @@
 # Security Policy
 
-Packo is in the planning stage and has no application releases. This policy applies to security and privacy concerns involving the repository and proposed workflows, including unauthorized access to pickup details or misuse of handover verification.
+Packo is in early development and has no application releases. This policy applies to security and privacy concerns involving the repository and proposed workflows, including unauthorized access to pickup details or misuse of handover verification.
 
 ## Report a vulnerability
 

@@ -1,6 +1,6 @@
 # Contributing to Packo
 
-The project is in the planning stage. Contributions are most useful when they clarify the pickup and handover workflow, identify constraints at pickup locations, or improve the project documentation.
+The project is in early development. Contributions are most useful when they clarify the pickup and handover workflow, identify constraints at pickup locations, or improve the project documentation.
 
 ## Propose a change
 
