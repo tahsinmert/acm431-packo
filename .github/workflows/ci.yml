@@ -1,0 +1,45 @@
+# Her push ve PR'da backend testlerini çalıştırır ve Android uygulamasını derler.
+# Sonuçlar GitHub'da "Actions" sekmesinde ve PR sayfasında görünür.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend testleri
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      # Testler gerçek bir PostgreSQL'i kendisi indirip başlatır, Docker gerekmez.
+      - run: ./gradlew test --no-daemon
+        working-directory: backend
+      - name: Test raporunu sakla (hata olursa)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-raporu
+          path: backend/build/reports/tests/test
+
+  android:
+    name: Android derlemesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :app:assembleDebug --no-daemon
