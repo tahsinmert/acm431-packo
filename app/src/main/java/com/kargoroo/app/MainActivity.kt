@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
 
 // Renkler Figma tasarımından.
 private val Background = Color(0xFFFFF9F9)
-private val Blue = Color(0xFF597FF3)
+internal val Blue = Color(0xFF597FF3)
 private val Gray = Color(0xFF57585D)
 private val White = Color.White
 private val Hint = Color(0xFFB3C6FF)
@@ -101,7 +101,7 @@ private val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
 private fun Modifier.mirror() = scale(scaleX = -1f, scaleY = 1f)
 
-private enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails }
+internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails, Profile, Settings }
 
 private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp)
 private const val EntryFadeMillis = 240
@@ -422,6 +422,8 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
             Screen.Request, Screen.Offer -> Screen.Menu
             Screen.Waiting, Screen.Match -> Screen.Menu
             Screen.EnterDetails, Screen.PackageDetails -> Screen.Match
+            Screen.Profile -> Screen.Menu
+            Screen.Settings -> Screen.Profile
             Screen.Welcome -> Screen.Welcome
         }
     }
@@ -451,12 +453,14 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                                 Screen.Welcome -> Welcome(navigate)
                                 Screen.Login -> Account(false, navigate, loggingIn, onLogin) { notice = it }
                                 Screen.SignUp -> Account(true, navigate, loggingIn, onLogin) { notice = it }
-                                Screen.Menu -> Menu(navigate, {
+                                Screen.Menu -> Menu(navigate) { notice = it }
+                                Screen.Profile -> Profile(activeAccount, navigate, {
                                     if (!submitting) {
                                         endSession()
                                         screen = Screen.Welcome
                                     }
                                 }) { notice = it }
+                                Screen.Settings -> Settings(navigate) { notice = it }
                                 Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, api, token,
                                     submission, submitting, onSubmit) { notice = it }
                                 Screen.Waiting -> Waiting(
@@ -501,7 +505,7 @@ private fun screenAfterLogin(pickup: SavedPickup?): Screen = when {
     else -> Screen.Request
 }
 
-private class Frame(val scale: Float, private val verticalScale: Float) {
+internal class Frame(val scale: Float, private val verticalScale: Float) {
     fun area(x: Number, y: Number, width: Number, height: Number) = Modifier
         .offset((x.toFloat() * scale).dp, (y.toFloat() * verticalScale).dp)
         .size((width.toFloat() * scale).dp, (height.toFloat() * scale).dp)
@@ -605,16 +609,20 @@ private class Frame(val scale: Float, private val verticalScale: Float) {
     @Composable
     fun Navigation(navigate: (Screen) -> Unit, notice: (String) -> Unit, active: Int = 0) {
         Box(area(0, 857, 412, 60).background(Blue, RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)))
-        Art(R.drawable.nav_wave, if (active == 0) 3 else 103, 840, 100, 46)
-        if (active == 1) Box(area(133, 855, 42, 42).background(Blue, CircleShape))
         val icons = listOf(R.drawable.nav_home, R.drawable.nav_parcel, R.drawable.nav_help, R.drawable.nav_profile)
         val labels = listOf("Home", "Parcel history", "Help", "Profile")
         // Figma'daki ikon merkezleri.
         val centers = listOf(50, 155, 258, 361)
+        Art(R.drawable.nav_wave, centers[active] - if (active == 0) 47 else 52, 840, 100, 46)
+        if (active != 0) Box(area(centers[active] - 21, 855, 42, 42).background(Blue, CircleShape))
         icons.forEachIndexed { index, icon ->
             val centerY = if (index != active) 887 else 872
             Box(area(centers[index] - 28, centerY - 20, 56, 41).clickable(role = Role.Button) {
-                if (index == 0) navigate(Screen.Menu) else notice("${labels[index]} is outside this UI preview.")
+                when (index) {
+                    0 -> navigate(Screen.Menu)
+                    3 -> navigate(Screen.Profile)
+                    else -> notice("${labels[index]} is outside this UI preview.")
+                }
             }, contentAlignment = Alignment.Center) {
                 Image(painterResource(icon), labels[index], Modifier.size((25 * scale).dp))
             }
@@ -695,11 +703,7 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
 }
 
 @Composable
-private fun Frame.Menu(navigate: (Screen) -> Unit, logout: () -> Unit, notice: (String) -> Unit) {
-    Box(area(300, 34, 96, 28).clickable(role = Role.Button, onClick = logout),
-        contentAlignment = Alignment.CenterEnd) {
-        Text("Log Out", color = Blue, fontSize = (15 * scale).sp)
-    }
+private fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     Label("Hi Msjus!", 27, 91, 365, 52)
     Label("What would you like to do today?", 32, 157, 360, 15, Blue, FontWeight.Light)
     Art(R.drawable.menu_mascot, 238, 196, 127, 163)
