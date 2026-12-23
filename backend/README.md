@@ -63,6 +63,6 @@ Sunuma hazırlanırken [`SUNUM-REHBERI.md`](SUNUM-REHBERI.md) dosyasına bakın.
 
 - Giriş şimdilik geliştirme amaçlı (`/dev/login`). Üniversite girişi (OpenID Connect) kararlaştırılınca değişecek.
 - Token yenileme (refresh token) ve istek sınırlama (rate limit) yok.
-- Süresi dolmuş idempotency kayıtları, aynı anahtar tekrar kullanılınca siliniyor. Toplu temizleme işi henüz yok.
+- Idempotency anahtarları 24 saat saklanır. Süresi dolan anahtarlar sunucu açıldığında ve varsayılan olarak her saat otomatik temizlenir. Temizlik aralığı IDEMPOTENCY_CLEANUP_INTERVAL_SECONDS ile ayarlanabilir.
 - Sözleşmede olmayan `500 INTERNAL_ERROR` yanıtı eklendi.
 - Faz 2 ve 3 tabloları (fotoğraf, buluşma, QR teslim) migration olarak henüz eklenmedi.
