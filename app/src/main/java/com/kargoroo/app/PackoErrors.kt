@@ -51,6 +51,7 @@ fun errorMessage(error: Throwable, fallback: String): String {
         "STUDENT_NOT_ELIGIBLE" -> "Your account is not allowed to do this."
         "IDEMPOTENCY_KEY_REUSED" -> "This request was already used. Please try again."
         "INVALID_REQUEST" -> "Some information is not valid. Please check and retry."
+        "TOO_MANY_ATTEMPTS" -> "Too many attempts. Please wait 15 minutes."
         "NOT_FOUND" -> "This record could not be found."
         else -> fallback
     }

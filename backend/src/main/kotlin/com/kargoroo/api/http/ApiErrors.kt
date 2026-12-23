@@ -18,6 +18,7 @@ object ErrorCodes {
     const val UNAUTHORIZED = "UNAUTHORIZED"
     const val STUDENT_NOT_ELIGIBLE = "STUDENT_NOT_ELIGIBLE"
     const val NOT_FOUND = "NOT_FOUND"
+    const val TOO_MANY_ATTEMPTS = "TOO_MANY_ATTEMPTS"
     const val IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED"
 
     // Sözleşmede yok. Beklenmeyen sunucu hataları için ayrı tuttuk.
