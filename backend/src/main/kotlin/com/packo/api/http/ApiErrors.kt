@@ -21,6 +21,15 @@ object ErrorCodes {
     const val TOO_MANY_ATTEMPTS = "TOO_MANY_ATTEMPTS"
     const val IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED"
 
+    const val ACCOUNT_EXISTS = "ACCOUNT_EXISTS"
+    const val INVALID_CODE = "INVALID_CODE"
+    const val MAIL_UNAVAILABLE = "MAIL_UNAVAILABLE"
+    const val OIDC_UNAVAILABLE = "OIDC_UNAVAILABLE"
+    const val NO_CREDITS = "NO_CREDITS"
+    const val ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED"
+    const val COLLECTING_PAUSED = "COLLECTING_PAUSED"
+    const val CASE_EXISTS = "CASE_EXISTS"
+
     // Sözleşmede yok. Beklenmeyen sunucu hataları için ayrı tuttuk.
     const val INTERNAL_ERROR = "INTERNAL_ERROR"
 }
