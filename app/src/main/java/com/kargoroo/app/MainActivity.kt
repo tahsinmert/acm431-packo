@@ -214,7 +214,7 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                     throw e
                 } catch (e: Exception) {
                     if (token == sessionToken) {
-                        notice = "Recovery failed. Please retry."
+                        notice = errorMessage(e, "Recovery failed. Please retry.")
                     }
                 } finally {
                     submitting = false
@@ -257,10 +257,12 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                     recoveryStore.clear(account)
                     if (token == sessionToken) {
                         submission = null
-                        notice = "Request rejected. Please select a company again."
+                        notice = errorMessage(
+                            e, "Request rejected. Please select a company again."
+                        )
                     }
                 } else {
-                    notice = "Submission failed. Please retry."
+                    notice = errorMessage(e, "Submission failed. Please retry.")
                 }
             } finally {
                 submitting = false
@@ -290,7 +292,7 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                     throw e
                 } catch (e: Exception) {
                     if (screen == Screen.Login) {
-                        notice = "Login failed. Please try again."
+                        notice = loginErrorMessage(e)
                     }
                 } finally {
                     loggingIn = false
@@ -688,6 +690,10 @@ private fun Frame.Pickup(
             throw e
         } catch (e: Exception) {
             loadError = true
+            // 401'de "oturum doldu" mesajı zaten gösteriliyor, üstüne yazmıyoruz.
+            if (e !is PackoApiException || e.statusCode != 401) {
+                notice(errorMessage(e, "Unable to load delivery companies."))
+            }
         } finally {
             loading = false
         }
@@ -827,6 +833,10 @@ private fun Frame.Details(
                 throw e
             } catch (e: Exception) {
                 loadFailed = true
+                // 401'de "oturum doldu" mesajı zaten gösteriliyor, üstüne yazmıyoruz.
+                if (e !is PackoApiException || e.statusCode != 401) {
+                    notice(errorMessage(e, "Unable to load details."))
+                }
             } finally {
                 loading = false
             }
@@ -890,7 +900,7 @@ private fun Frame.Details(
                             throw e
                         } catch (e: Exception) {
                             if (e !is PackoApiException || e.statusCode != 401) {
-                                notice("Unable to save details. Please try again.")
+                                notice(errorMessage(e, "Unable to save details. Please try again."))
                             }
                         } finally {
                             saving = false

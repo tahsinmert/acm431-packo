@@ -30,4 +30,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
+    // Android'deki org.json birim testlerinde çalışmaz, gerçek kütüphaneyi ekliyoruz.
+    testImplementation("org.json:json:20240303")
 }
