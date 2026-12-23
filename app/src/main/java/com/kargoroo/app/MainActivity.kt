@@ -101,9 +101,10 @@ private val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
 private fun Modifier.mirror() = scale(scaleX = -1f, scaleY = 1f)
 
-internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails, Profile, Settings }
+internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails, Profile, Settings, Help, Faq, ForgotPassword, Verification, NewPassword }
 
-private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp)
+private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp,
+    Screen.ForgotPassword, Screen.Verification, Screen.NewPassword)
 private const val EntryFadeMillis = 240
 private const val MascotLoopMillis = 1050
 
@@ -424,6 +425,11 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
             Screen.EnterDetails, Screen.PackageDetails -> Screen.Match
             Screen.Profile -> Screen.Menu
             Screen.Settings -> Screen.Profile
+            Screen.Help -> Screen.Menu
+            Screen.Faq -> Screen.Help
+            Screen.ForgotPassword -> Screen.Login
+            Screen.Verification -> Screen.ForgotPassword
+            Screen.NewPassword -> Screen.Verification
             Screen.Welcome -> Screen.Welcome
         }
     }
@@ -461,6 +467,11 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                                     }
                                 }) { notice = it }
                                 Screen.Settings -> Settings(navigate) { notice = it }
+                                Screen.Help -> HelpCenter(navigate) { notice = it }
+                                Screen.Faq -> Faq(navigate) { notice = it }
+                                Screen.ForgotPassword -> ForgotPassword(navigate) { notice = it }
+                                Screen.Verification -> Verification(navigate) { notice = it }
+                                Screen.NewPassword -> NewPassword(navigate) { notice = it }
                                 Screen.Request, Screen.Offer -> Pickup(shown == Screen.Offer, navigate, api, token,
                                     submission, submitting, onSubmit) { notice = it }
                                 Screen.Waiting -> Waiting(
@@ -620,6 +631,7 @@ internal class Frame(val scale: Float, private val verticalScale: Float) {
             Box(area(centers[index] - 28, centerY - 20, 56, 41).clickable(role = Role.Button) {
                 when (index) {
                     0 -> navigate(Screen.Menu)
+                    2 -> navigate(Screen.Help)
                     3 -> navigate(Screen.Profile)
                     else -> notice("${labels[index]} is outside this UI preview.")
                 }
@@ -684,9 +696,7 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
             onLogin(fields[0].trim(), fields[1])
         }
     }
-    if (!signUp) Link("Forgot your password?", 781, Color.Black) {
-        notice("Password recovery will be connected when authentication is available.")
-    }
+    if (!signUp) Link("Forgot your password?", 781, Color.Black) { navigate(Screen.ForgotPassword) }
     val footer = buildAnnotatedString {
         withStyle(SpanStyle(color = Color.Black)) {
             append(if (signUp) "Already have an account?  " else "Don’t have an account?  ")
