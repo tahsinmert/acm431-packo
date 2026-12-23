@@ -16,6 +16,12 @@ import com.kargoroo.api.security.configureSecurity
 import com.kargoroo.api.security.devLoginRoute
 import com.kargoroo.api.service.EntryKind
 import com.kargoroo.api.service.EntryService
+import com.kargoroo.api.service.IdempotencyStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import io.ktor.http.ContentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -74,6 +80,22 @@ fun Application.module(config: AppConfig, dataSource: DataSource) {
     val pickupDetailsService = PickupDetailsService(
         db, DetailsCipher(config.pickupDetailsKey)
     )
+
+    launch(Dispatchers.IO) {
+        while (isActive) {
+            try {
+                val removed = IdempotencyStore.cleanupExpired(db)
+                if (removed > 0) {
+                    environment.log.info("Removed $removed expired idempotency keys")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                environment.log.warn("Idempotency cleanup failed", e)
+            }
+            delay(config.idempotencyCleanupIntervalSeconds * 1000)
+        }
+    }
 
     routing {
         // Sunucunun ayakta olup olmadığını görmek için. Token istemez.
