@@ -32,7 +32,9 @@ data class PickupDetails(
 class PackoApiException(val statusCode: Int) :
     RuntimeException("API error: $statusCode")
 
-class PackoApi {
+class PackoApi(
+    private val onSessionExpired: (String) -> Unit = {}
+) {
 
     private val baseUrl = "http://10.0.2.2:8080"
 
@@ -200,8 +202,14 @@ class PackoApi {
                 }
             }
 
-            if (connection.responseCode !in 200..299) {
-                throw PackoApiException(connection.responseCode)
+            val status = connection.responseCode
+            if (status == 401 && token != null) {
+                withContext(Dispatchers.Main.immediate) {
+                    onSessionExpired(token)
+                }
+            }
+            if (status !in 200..299) {
+                throw PackoApiException(status)
             }
 
             connection.inputStream.bufferedReader().use {
