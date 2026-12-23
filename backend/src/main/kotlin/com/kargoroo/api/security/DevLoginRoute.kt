@@ -8,8 +8,11 @@ import com.kargoroo.api.http.ErrorCodes
 import com.kargoroo.api.http.LoginRequest
 import com.kargoroo.api.http.LoginResponse
 import com.kargoroo.api.http.invalidRequest
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveText
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
@@ -27,7 +30,12 @@ import java.util.UUID
  * Gerçek giriş (üniversite hesabı) henüz yok, bu endpoint o boşluğu doldurur.
  * Sadece DEV_MODE=true iken Main.kt bu rotayı ekler; canlıda bu adres hiç yoktur.
  */
-fun Route.devLoginRoute(db: Database, tokens: TokenService, hasher: PasswordHasher) {
+fun Route.devLoginRoute(
+    db: Database,
+    tokens: TokenService,
+    hasher: PasswordHasher,
+    throttle: LoginThrottle = LoginThrottle(),
+) {
     post("/dev/login") {
         val request = try {
             AppJson.decodeFromString<LoginRequest>(call.receiveText())
@@ -35,6 +43,12 @@ fun Route.devLoginRoute(db: Database, tokens: TokenService, hasher: PasswordHash
             throw invalidRequest()
         } catch (e: IllegalArgumentException) {
             throw invalidRequest()
+        }
+
+        val throttleKey = "${request.studentNumber}|${call.request.origin.remoteHost}"
+        throttle.tryAcquire(throttleKey)?.let { waitSeconds ->
+            call.response.header(HttpHeaders.RetryAfter, waitSeconds.toString())
+            throw ApiException(HttpStatusCode.TooManyRequests, ErrorCodes.TOO_MANY_ATTEMPTS)
         }
 
         // Argon2 hesaplaması yavaş ve işlemciyi yorar; sunucunun ana iş parçacıklarını
@@ -54,6 +68,8 @@ fun Route.devLoginRoute(db: Database, tokens: TokenService, hasher: PasswordHash
             // Hangisinin yanlış olduğunu söylemiyoruz; öğrenci numarası tahmin edilmesin.
             throw ApiException(HttpStatusCode.Unauthorized, ErrorCodes.UNAUTHORIZED)
         }
+
+        throttle.reset(throttleKey)
 
         call.respond(
             LoginResponse(
