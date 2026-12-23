@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -90,7 +91,7 @@ private val Green = Color(0xFF7FF359)
 private val Coral = Color(0xFFFF6868)
 private val Pink = Color(0xFFFF8888)
 @OptIn(ExperimentalTextApi::class)
-private val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+internal val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
     FontFamily(listOf(FontWeight.Bold, FontWeight.Black).map { weight ->
         Font(R.font.inter_variable, weight = weight,
             variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
@@ -541,6 +542,12 @@ internal class Frame(val scale: Float, private val verticalScale: Float) {
             contentScale = ContentScale.FillBounds)
     }
 
+    /** Figma'dan alınan ikon; verilen kutuya oranını bozmadan yerleşir. */
+    @Composable
+    fun Icon(id: Int, x: Number, y: Number, size: Number, tint: Color? = null) {
+        Image(painterResource(id), null, area(x, y, size, size), colorFilter = tint?.let { ColorFilter.tint(it) })
+    }
+
     @Composable
     fun Action(text: String, y: Int, shadow: Boolean = false, x: Int = 77, width: Int = 259, size: Int = 16,
                action: () -> Unit) {
@@ -613,7 +620,7 @@ internal class Frame(val scale: Float, private val verticalScale: Float) {
     @Composable
     fun Link(text: String, y: Int, color: Color = Blue, action: () -> Unit) {
         Box(area(56, y, 300, 28).clickable(onClick = action), contentAlignment = Alignment.Center) {
-            Text(text, color = color, fontSize = (15 * scale).sp)
+            Text(text, color = color, fontSize = (15 * scale).sp, letterSpacing = 0.sp)
         }
     }
 
