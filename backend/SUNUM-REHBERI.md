@@ -73,4 +73,4 @@ Anlatılacaklar: şemanın mantığı, kuralların veritabanına da yazılması,
 
 - **Sözleşmede olmayan ne ekledik?** `500 INTERNAL_ERROR`, `/dev/login`, `/health`, ve `COLLECTED`/`DELIVERED`/`CANCELLED` durumları şemada hazır ama API henüz üretmiyor.
 - **Eksikler neler?** Fotoğraf, buluşma, QR teslim, üniversite girişi, token yenileme. Bunlar planlı; `README.md` içindeki "Bilinen sınırlar" bölümünde yazıyor.
-- **Nasıl doğruluyorsunuz?** `./gradlew test` (17 test: 9 API, 4 eşzamanlılık, 4 veritabanı kuralı).
+- **Nasıl doğruluyorsunuz?** backend klasöründe `./gradlew test` (26 backend testi) ve ana klasörde `./gradlew :app:testDebugUnitTest` (12 Android testi). İkisi de CI'da otomatik çalışır.

@@ -2,9 +2,9 @@
 
 Open the repository root in Android Studio and run the `app` configuration on an Android device or emulator. The project uses JDK 17 and Android SDK 35. To build from the command line, run `./gradlew :app:assembleDebug`.
 
-The preview implements the welcome, login, registration, home, requester and helper carrier selection, match, and pickup details screens as native Jetpack Compose UI. Use fictional values in the forms. Navigation and validation run locally, and match and package details use sample data.
+The app has welcome, login, registration, home, carrier selection, match, and pickup details screens in Jetpack Compose. Login, carrier selection, matching, and package details use the backend (start it first, see [backend/README.md](../backend/README.md)). Registration, password recovery, and the request list on the home screen are still placeholders. Use fictional values in the forms.
 
-The UI follows the Figma frames at their reference size of 412 × 917. Authentication, live matching, photo upload, meeting coordination, and QR handover are integration work.
+The UI follows the Figma frames at their reference size of 412 × 917. Photo upload, meeting coordination, and QR handover are not built yet.
 
 [Design frames](https://www.figma.com/design/ZTXl5QEBWvjxZxYoy90YyP/package_app?node-id=0-1) · [API contract](../docs/openapi.yaml)
 

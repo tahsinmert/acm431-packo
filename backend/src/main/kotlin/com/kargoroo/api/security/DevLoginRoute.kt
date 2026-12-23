@@ -36,6 +36,9 @@ fun Route.devLoginRoute(
     hasher: PasswordHasher,
     throttle: LoginThrottle = LoginThrottle(),
 ) {
+    // Olmayan öğrenci numarasında da parola kontrolü yapılsın diye sahte bir hash.
+    val dummyHash = hasher.hash(UUID.randomUUID().toString())
+
     post("/dev/login") {
         val request = try {
             AppJson.decodeFromString<LoginRequest>(call.receiveText())
@@ -63,7 +66,10 @@ fun Route.devLoginRoute(
             }
         }
 
-        val ok = student?.second?.let { hasher.verify(request.password, it) } ?: false
+        // Numara yanlışsa da aynı süre harcanır; yanıt süresinden numara tahmin edilemez.
+        val ok = withContext(Dispatchers.IO) {
+            hasher.verify(request.password, student?.second ?: dummyHash)
+        }
         if (student == null || !ok) {
             // Hangisinin yanlış olduğunu söylemiyoruz; öğrenci numarası tahmin edilmesin.
             throw ApiException(HttpStatusCode.Unauthorized, ErrorCodes.UNAUTHORIZED)
