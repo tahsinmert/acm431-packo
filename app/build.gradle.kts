@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,7 +8,7 @@ plugins {
 
 // Sunucu adresi. Varsayılan 10.0.2.2, emülatörden bilgisayarın kendisi demektir.
 // Gerçek telefonda local.properties dosyasına packo.apiUrl=http://<bilgisayar-ip>:8080 yazın.
-val localProperties = java.util.Properties().apply {
+val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
