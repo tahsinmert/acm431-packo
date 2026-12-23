@@ -62,6 +62,8 @@ class Database(private val dataSource: DataSource) {
             Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
+                // Üyeler migration numaralarını paralel aldığı için sırasız uygulamaya izin var.
+                .outOfOrder(true)
                 .load()
                 .migrate()
         }

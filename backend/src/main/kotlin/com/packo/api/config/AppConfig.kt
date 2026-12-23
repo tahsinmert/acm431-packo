@@ -30,6 +30,11 @@ data class AppConfig(
     val idempotencyHours: Long,
     val pickupDetailsKey: ByteArray,
     val idempotencyCleanupIntervalSeconds: Long = 3600,
+    val emailDomain: String = "std.yeditepe.edu.tr",
+    val adminApiKey: String? = null,
+    val oidcIssuer: String? = null,
+    val oidcAudience: String? = null,
+    val oidcJwksUrl: String? = null,
 ) {
     init {
         require(idempotencyCleanupIntervalSeconds in 1L..86400L) {
@@ -71,6 +76,13 @@ data class AppConfig(
                 idempotencyCleanupIntervalSeconds =
                     env["IDEMPOTENCY_CLEANUP_INTERVAL_SECONDS"]?.toLong()
                         ?: 3600,
+                emailDomain = env["ALLOWED_EMAIL_DOMAIN"]?.lowercase() ?: "std.yeditepe.edu.tr",
+                adminApiKey = env["ADMIN_API_KEY"]?.takeIf { it.isNotBlank() }?.also {
+                    require(it.length >= 32) { "ADMIN_API_KEY en az 32 karakter olmalı." }
+                },
+                oidcIssuer = env["OIDC_ISSUER"]?.takeIf { it.isNotBlank() },
+                oidcAudience = env["OIDC_AUDIENCE"]?.takeIf { it.isNotBlank() },
+                oidcJwksUrl = env["OIDC_JWKS_URL"]?.takeIf { it.isNotBlank() },
             )
         }
 
