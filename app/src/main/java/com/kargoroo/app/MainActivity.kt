@@ -89,13 +89,6 @@ private fun Modifier.mirror() = scale(scaleX = -1f, scaleY = 1f)
 
 private enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiting, Match, EnterDetails, PackageDetails }
 
-private data class PickupSubmission(
-    val offer: Boolean,
-    val carrierId: String,
-    val key: String,
-    val entryId: String? = null
-)
-
 private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp)
 private const val EntryFadeMillis = 240
 private const val MascotLoopMillis = 1050
@@ -105,21 +98,40 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
     var screen by remember { mutableStateOf(initialScreen) }
     var pickupRole by rememberSaveable { mutableStateOf(Screen.Request) }
     var notice by remember { mutableStateOf<String?>(null) }
-    val api = remember { PackoApi() }
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf<String?>(null) }
     var loggingIn by remember { mutableStateOf(false) }
-    var submission by remember(token) {
-        mutableStateOf<PickupSubmission?>(null)
+    val context = LocalContext.current
+    val recoveryStore = remember(context) {
+        PickupRecoveryStore(context)
+    }
+    var activeAccount by remember {
+        mutableStateOf<String?>(null)
+    }
+    var submission by remember {
+        mutableStateOf<SavedPickup?>(null)
     }
     var submitting by remember { mutableStateOf(false) }
-    var currentMatch by remember(token) {
+    var currentMatch by remember {
         mutableStateOf<PickupMatch?>(null)
     }
     var pollMessage by remember {
         mutableStateOf("Searching for a match...")
     }
     var pollRetry by remember { mutableStateOf(0) }
+
+    val api = remember {
+        PackoApi { expiredToken ->
+            if (token == expiredToken) {
+                token = null
+                activeAccount = null
+                submission = null
+                currentMatch = null
+                screen = Screen.Login
+                notice = "Session expired. Please log in again."
+            }
+        }
+    }
 
     val navigate: (Screen) -> Unit = {
         if (!submitting) {
@@ -136,7 +148,8 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
 
     val onSubmit: (Boolean, String) -> Unit = submit@{ offer, carrierId ->
         val sessionToken = token
-        if (sessionToken == null) {
+        val account = activeAccount
+        if (sessionToken == null || account == null) {
             navigate(Screen.Login)
             return@submit
         }
@@ -155,9 +168,22 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
             return@submit
         }
 
-        val operation = previous ?: PickupSubmission(
-            offer, carrierId, java.util.UUID.randomUUID().toString()
+        val operation = previous ?: SavedPickup(
+            offer, carrierId,
+            java.util.UUID.randomUUID().toString(),
+            null, System.currentTimeMillis()
         )
+
+        val age = System.currentTimeMillis() - operation.createdAt
+        if (age < 0 || age >= 24 * 60 * 60 * 1000L) {
+            notice = "This pending operation is too old to retry safely."
+            return@submit
+        }
+
+        if (!recoveryStore.save(account, operation)) {
+            notice = "Unable to save recovery information."
+            return@submit
+        }
 
         submission = operation
         submitting = true
@@ -167,14 +193,31 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                 val id = api.createEntry(
                     sessionToken, offer, carrierId, operation.key
                 )
-                submission = operation.copy(entryId = id)
+                val completed = operation.copy(entryId = id)
+                val saved = recoveryStore.save(account, completed)
+                if (token != sessionToken) return@launch
+                submission = completed
+                if (!saved) {
+                    notice = "Unable to save recovery information."
+                }
                 pickupRole = if (offer) Screen.Offer else Screen.Request
                 currentMatch = null
                 screen = Screen.Waiting
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                notice = "Submission failed. Please retry."
+                if (e is PackoApiException && e.statusCode == 401) {
+                    // The API client has already handled session expiration.
+                } else if (e is PackoApiException &&
+                    e.statusCode in listOf(400, 403, 409)) {
+                    recoveryStore.clear(account)
+                    if (token == sessionToken) {
+                        submission = null
+                        notice = "Request rejected. Please select a company again."
+                    }
+                } else {
+                    notice = "Submission failed. Please retry."
+                }
             } finally {
                 submitting = false
             }
@@ -187,8 +230,17 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                 try {
                     val accessToken = api.login(studentNumber, password)
                     if (screen == Screen.Login) {
+                        val restored = recoveryStore.load(studentNumber)
+                        activeAccount = studentNumber
+                        submission = restored
+                        currentMatch = null
                         token = accessToken
-                        navigate(Screen.Menu)
+                        screen = when {
+                            restored == null -> Screen.Menu
+                            restored.entryId != null -> Screen.Waiting
+                            restored.offer -> Screen.Offer
+                            else -> Screen.Request
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -218,6 +270,7 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                 )
 
                 if (status.status == "CANCELLED") {
+                    activeAccount?.let { recoveryStore.clear(it) }
                     submission = null
                     currentMatch = null
                     notice = "This pickup operation has been cancelled."
@@ -233,6 +286,16 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                     if (match.viewerRole != "REQUESTER" &&
                         match.viewerRole != "HELPER") {
                         error("Invalid match role")
+                    }
+
+                    if (match.status == "DELIVERED" ||
+                        match.status == "CANCELLED") {
+                        activeAccount?.let { recoveryStore.clear(it) }
+                        submission = null
+                        currentMatch = null
+                        notice = "Your previous pickup operation has ended."
+                        screen = Screen.Menu
+                        return@LaunchedEffect
                     }
 
                     currentMatch = match
@@ -264,7 +327,13 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
         if (submitting) return@BackHandler
         screen = when (screen) {
             Screen.Login, Screen.SignUp -> Screen.Welcome
-            Screen.Menu -> { token = null; Screen.Welcome }
+            Screen.Menu -> {
+                token = null
+                activeAccount = null
+                submission = null
+                currentMatch = null
+                Screen.Welcome
+            }
             Screen.Request, Screen.Offer -> Screen.Menu
             Screen.Waiting, Screen.Match -> Screen.Menu
             Screen.EnterDetails, Screen.PackageDetails -> Screen.Match
@@ -532,7 +601,7 @@ private fun Frame.Menu(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
 @Composable
 private fun Frame.Pickup(
     offer: Boolean, navigate: (Screen) -> Unit, api: PackoApi, token: String?,
-    submission: PickupSubmission?, submitting: Boolean,
+    submission: SavedPickup?, submitting: Boolean,
     onSubmit: (Boolean, String) -> Unit,
     notice: (String) -> Unit,
 ) {
@@ -755,7 +824,9 @@ private fun Frame.Details(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            notice("Unable to save details. Please try again.")
+                            if (e !is PackoApiException || e.statusCode != 401) {
+                                notice("Unable to save details. Please try again.")
+                            }
                         } finally {
                             saving = false
                         }
