@@ -61,7 +61,7 @@ internal fun Frame.Profile(
     ProfileRow(310, RowIcon.Shield, "Trust & Credits", badge = "2/3 credits") {
         notice("Trust & Credits is not available yet.")
     }
-    ProfileRow(360, RowIcon.Help, "Help Center") { notice("Help Center is not available yet.") }
+    ProfileRow(360, RowIcon.Help, "Help Center") { navigate(Screen.Help) }
     ProfileRow(410, RowIcon.List, "Parcel History") { notice("Parcel history is not available yet.") }
     ProfileRow(460, RowIcon.Gear, "App Settings", last = true) { navigate(Screen.Settings) }
 
