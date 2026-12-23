@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/packo-logo.png" alt="Packo logo" width="400">
+  <img src="assets/packo-logo.png" alt="Packo logo" width="420">
 </p>
 
 # Packo
@@ -10,9 +10,48 @@
 
 Packo is a mobile app concept that connects a student who cannot collect a package with a student who can collect it on their behalf. The two students coordinate an in-person handover and confirm receipt with a QR code.
 
-**Project stage:** Login, matching and package details work through a Kotlin backend. Registration, photos, meeting and QR handover are not built yet. See the [Android setup](app/README.md) and the [backend guide](backend/README.md).
+**Project stage:** Early development. An Android app (Kotlin, Jetpack Compose) and a Kotlin backend (Ktor, PostgreSQL) support login, carrier matching and sharing package details. Photos, meetings and QR handover are not built yet.
 
-[Product overview](#product-overview) · [Pickup workflow](#pickup-workflow) · [Handover verification](#handover-verification) · [Conceptual data model](#conceptual-data-model) · [Development plan](#development-plan) · [Working as a team](#working-as-a-team)
+[Current status](#current-status) · [Run locally](#run-locally) · [Product overview](#product-overview) · [Pickup workflow](#pickup-workflow) · [Handover verification](#handover-verification) · [Conceptual data model](#conceptual-data-model) · [Development plan](#development-plan) · [Working as a team](#working-as-a-team)
+
+## Current status
+
+| Area | State |
+| --- | --- |
+| Login and log out | Works with the backend (development test accounts). The session is stored encrypted on the phone. |
+| Request or offer a pickup, carrier matching | Works with the backend. |
+| Sharing package details after a match | Works with the backend. |
+| Registration and password recovery | Screens only. |
+| Home screen request list, profile and settings | Screens with placeholder content, no backend. |
+| Help center and FAQ | Screens in the app. |
+| Package photo, meeting and QR handover | Not built yet. |
+
+## Run locally
+
+Start the backend with Docker and JDK 17:
+
+```bash
+cd backend
+docker compose up -d
+DEV_MODE=true ./gradlew run
+```
+
+Then open the repository root in Android Studio and run the `app` configuration. Test accounts, tests and phone setup are covered in the [backend guide](backend/README.md) (Turkish) and the [Android guide](app/README.md).
+
+| Folder | Contents |
+| --- | --- |
+| `app/` | Android app |
+| `backend/` | API server, database migrations and backend tests |
+| `docs/` | API contract, product brief and team documents |
+| `assets/` | Logo |
+
+## Meet the mascot
+
+<p align="center">
+  <img src="app/src/main/res/drawable-nodpi/match_mascots.png" alt="The blue Packo mascot holding a package next to a green mascot" width="300">
+</p>
+
+The Packo mascot appears throughout the app, from the welcome screen to the match screen, and on the app icon. The screens follow the [Figma design](https://www.figma.com/design/ZTXl5QEBWvjxZxYoy90YyP/package_app?node-id=0-1).
 
 ## Product overview
 
