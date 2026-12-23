@@ -1,6 +1,14 @@
 package com.packo.api
 
 import com.packo.api.config.AppConfig
+import com.packo.api.http.accountRoutes
+import com.packo.api.http.adminRoutes
+import com.packo.api.http.authRoutes
+import com.packo.api.security.Mailer
+import com.packo.api.security.OidcVerifier
+import com.packo.api.service.AuthService
+import com.packo.api.service.ProfileService
+import com.packo.api.service.StandingService
 import com.packo.api.db.Database
 import com.packo.api.db.DevData
 import com.packo.api.http.carrierRoutes
@@ -59,7 +67,12 @@ fun main() {
     }.start(wait = true)
 }
 
-fun Application.module(config: AppConfig, dataSource: DataSource) {
+fun Application.module(
+    config: AppConfig,
+    dataSource: DataSource,
+    mailer: Mailer? = null,
+    oidc: OidcVerifier? = oidcFrom(config),
+) {
     Database.migrate(dataSource)
     val db = Database(dataSource)
 
@@ -81,6 +94,10 @@ fun Application.module(config: AppConfig, dataSource: DataSource) {
     val pickupDetailsService = PickupDetailsService(
         db, DetailsCipher(config.pickupDetailsKey)
     )
+
+    val authService = AuthService(db, tokens, config.devMode, config.emailDomain, mailer, oidc)
+    val profileService = ProfileService(db)
+    val standingService = StandingService(db)
 
     launch(Dispatchers.IO) {
         while (isActive) {
@@ -113,6 +130,9 @@ fun Application.module(config: AppConfig, dataSource: DataSource) {
             devLoginRoute(db, tokens, PasswordHasher)
         }
 
+        authRoutes(authService)
+        config.adminApiKey?.let { adminRoutes(standingService, it) }
+
         // /v1 altındaki her şey geçerli bir erişim token'ı ister.
         authenticate("jwt") {
             route("/v1") {
@@ -121,7 +141,16 @@ fun Application.module(config: AppConfig, dataSource: DataSource) {
                 entryRoutes(EntryKind.OFFER, "/help-offers", entryService)
                 matchRoutes(entryService)
                 pickupDetailsRoutes(pickupDetailsService)
+                accountRoutes(profileService, standingService)
             }
         }
     }
+}
+
+/** Üç OIDC ayarı da verilmediyse üniversite girişi kapalıdır. */
+fun oidcFrom(config: AppConfig): OidcVerifier? {
+    val issuer = config.oidcIssuer ?: return null
+    val audience = config.oidcAudience ?: return null
+    val jwks = config.oidcJwksUrl ?: return null
+    return OidcVerifier(issuer, audience, jwks)
 }
