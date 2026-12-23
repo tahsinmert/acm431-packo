@@ -25,6 +25,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -71,10 +72,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Background = Color(0xFFEDF1FF)
+// Renkler Figma tasarımından.
+private val Background = Color(0xFFFFF9F9)
 private val Blue = Color(0xFF597FF3)
 private val Gray = Color(0xFF57585D)
 private val White = Color.White
+private val Hint = Color(0xFFB3C6FF)
+private val Navy = Color(0xFF021C6D)
+private val Green = Color(0xFF7FF359)
+private val Coral = Color(0xFFFF6868)
+private val Pink = Color(0xFFFF8888)
 @OptIn(ExperimentalTextApi::class)
 private val Inter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
     FontFamily(listOf(FontWeight.Bold, FontWeight.Black).map { weight ->
@@ -448,7 +455,7 @@ private fun KargorooApp(initialScreen: Screen = Screen.Welcome) {
                                 Screen.Waiting -> Waiting(
                                     pollMessage, navigate,
                                     { pollRetry++ }
-                                )
+                                ) { notice = it }
                                 Screen.Match -> Match(navigate, currentMatch, {
                                     when (currentMatch?.viewerRole) {
                                         "REQUESTER" -> navigate(Screen.EnterDetails)
@@ -513,27 +520,31 @@ private class Frame(val scale: Float, private val verticalScale: Float) {
     }
 
     @Composable
-    fun Action(text: String, y: Int, shadow: Boolean = false, action: () -> Unit) {
+    fun Action(text: String, y: Int, shadow: Boolean = false, x: Int = 77, width: Int = 259, size: Int = 16,
+               action: () -> Unit) {
         val shape = RoundedCornerShape((13 * scale).dp)
-        Box(area(76, y, 260, 57).then(if (shadow) Modifier.shadow(3.dp, shape) else Modifier)
+        Box(area(x, y, width, 57).then(if (shadow) Modifier.shadow(3.dp, shape) else Modifier)
             .clip(shape).background(Blue).clickable(role = Role.Button, onClick = action),
             contentAlignment = Alignment.Center) {
-            Text(text, color = White, fontSize = (20 * scale).sp, fontWeight = FontWeight.Bold, fontFamily = Inter, letterSpacing = 0.sp)
+            Text(text, color = White, fontSize = (size * scale).sp, fontWeight = FontWeight.Bold, fontFamily = Inter, letterSpacing = 0.sp)
         }
     }
 
-    fun card(x: Int, y: Int, w: Int, h: Int, fill: Color = White, radius: Int = 13): Modifier {
+    fun card(x: Int, y: Int, w: Int, h: Int, fill: Color = White, radius: Int = 13,
+             shadow: Boolean = false): Modifier {
         val shape = RoundedCornerShape((radius * scale).dp)
-        return area(x, y, w, h).shadow(2.dp, shape).clip(shape).background(fill)
-            .border(0.5.dp, Blue, shape)
+        return area(x, y, w, h).then(if (shadow) Modifier.shadow(2.dp, shape) else Modifier)
+            .clip(shape).background(fill).border(0.5.dp, Blue, shape)
     }
 
     @Composable
-    fun Field(label: String, y: Int, value: String, update: (String) -> Unit) {
+    fun Field(label: String, y: Int, value: String, x: Int = 47, width: Int = 319, height: Int = 57,
+              hint: String = label, hintColor: Color = Blue, hintWeight: FontWeight = FontWeight.Light,
+              shadow: Boolean = false, update: (String) -> Unit) {
         val password = label == "Password"
         BasicTextField(
             value = value, onValueChange = update, singleLine = true,
-            modifier = card(76, y, 260, 58),
+            modifier = card(x, y, width, height, shadow = shadow),
             textStyle = TextStyle(color = Blue, fontSize = (16 * scale).sp),
             keyboardOptions = KeyboardOptions(keyboardType = when (label) {
                 "Password" -> KeyboardType.Password
@@ -545,7 +556,7 @@ private class Frame(val scale: Float, private val verticalScale: Float) {
             decorationBox = { input ->
                 Box(Modifier.fillMaxSize().padding(horizontal = (13 * scale).dp),
                     contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(label, color = Blue, fontWeight = FontWeight.Light,
+                    if (value.isEmpty()) Text(hint, color = hintColor, fontWeight = hintWeight,
                         fontSize = (16 * scale).sp)
                     input()
                 }
@@ -561,17 +572,20 @@ private class Frame(val scale: Float, private val verticalScale: Float) {
     }
 
     @Composable
-    fun Navigation(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
+    fun Navigation(navigate: (Screen) -> Unit, notice: (String) -> Unit, active: Int = 0) {
         Box(area(0, 857, 412, 60).background(Blue, RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)))
-        Art(R.drawable.nav_wave, 3, 840, 100, 46)
+        Art(R.drawable.nav_wave, if (active == 0) 3 else 103, 840, 100, 46)
+        if (active == 1) Box(area(133, 855, 42, 42).background(Blue, CircleShape))
         val icons = listOf(R.drawable.nav_home, R.drawable.nav_parcel, R.drawable.nav_help, R.drawable.nav_profile)
         val labels = listOf("Home", "Parcel history", "Help", "Profile")
+        // Figma'daki ikon merkezleri.
+        val centers = listOf(50, 155, 258, 361)
         icons.forEachIndexed { index, icon ->
-            val y = if (index == 0) 852 else 866
-            Box(area(index * 103 + 23, y, 56, 41).clickable(role = Role.Button) {
+            val centerY = if (index != active) 887 else 872
+            Box(area(centers[index] - 28, centerY - 20, 56, 41).clickable(role = Role.Button) {
                 if (index == 0) navigate(Screen.Menu) else notice("${labels[index]} is outside this UI preview.")
             }, contentAlignment = Alignment.Center) {
-                Image(painterResource(icon), labels[index], Modifier.size((27 * scale).dp))
+                Image(painterResource(icon), labels[index], Modifier.size((25 * scale).dp))
             }
         }
     }
@@ -604,8 +618,8 @@ private fun Frame.Welcome(navigate: (Screen) -> Unit) {
     Label("HELLO!", 32, 68, 220, 36, weight = FontWeight.Black)
     Label("Welcome to Packo", 32, 117, 250, 20, Gray, FontWeight.Medium)
     Image(poses[pose.roundToInt()], null, area(-56, 188, 298, 380), contentScale = ContentScale.FillBounds)
-    Action("Log In", 664, shadow = true) { navigate(Screen.Login) }
-    Action("Sign Up", 743, shadow = true) { navigate(Screen.SignUp) }
+    Action("Log In", 663, shadow = true, x = 47, width = 319, size = 18) { navigate(Screen.Login) }
+    Action("Sign Up", 742, shadow = true, x = 47, width = 319) { navigate(Screen.SignUp) }
 }
 
 @Composable
@@ -613,14 +627,15 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
     val labels = if (signUp) listOf("Name", "Surname", "Student Mail", "Student Number", "Password")
         else listOf("Student Number", "Password")
     val fields = remember { mutableStateListOf(*Array(labels.size) { "" }) }
-    Label(if (signUp) "Create an Account" else "Welcome Back", 12, 68, 388, 36, center = true)
+    Label(if (signUp) "Create an Account" else "Welcome Back", 12, if (signUp) 78 else 68, 388, 26, center = true)
     labels.forEachIndexed { index, label ->
-        val y = if (signUp) 258 + index * 82 else 309 + index * 121
-        Field(label, y, fields[index]) { fields[index] = it }
+        val y = if (signUp) 279 + index * 82 else 236 + index * 82
+        Field(label, y, fields[index], shadow = signUp && index == 0) { fields[index] = it }
     }
-    if (signUp) Art(R.drawable.signup_mascot, 142, 168, 128, 98)
-    else Art(R.drawable.login_mascot, 117, 216, 178, 104)
-    Action(if (signUp) "Sign Up" else "Log In", if (signUp) 690 else 589, shadow = signUp) {
+    if (signUp) Art(R.drawable.signup_mascot, 139, 176, 142, 112)
+    else Art(R.drawable.login_mascot, 118, 144, 178, 104)
+    Action(if (signUp) "Sign Up" else "Log In", 721, shadow = signUp,
+        x = if (signUp) 41 else 52, width = if (signUp) 319 else 309, size = 18) {
         if (fields.any { it.isBlank() }) {
             notice("Please complete all fields.")
         } else if (signUp) {
@@ -630,18 +645,18 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
             onLogin(fields[0].trim(), fields[1])
         }
     }
-    if (!signUp) Link("Forgot your password?", 676, Gray) {
+    if (!signUp) Link("Forgot your password?", 781, Color.Black) {
         notice("Password recovery will be connected when authentication is available.")
     }
     val footer = buildAnnotatedString {
-        withStyle(SpanStyle(color = Gray, fontWeight = FontWeight.ExtraLight)) {
+        withStyle(SpanStyle(color = Color.Black)) {
             append(if (signUp) "Already have an account?  " else "Don’t have an account?  ")
         }
-        withStyle(SpanStyle(color = Blue, fontWeight = FontWeight.Medium)) {
+        withStyle(SpanStyle(color = Blue, fontWeight = FontWeight.SemiBold)) {
             append(if (signUp) "Log In." else "Sign Up.")
         }
     }
-    Box(area(56, 810, 300, 28).clickable {
+    Box(area(56, if (signUp) 795 else 826, 300, 28).clickable {
         navigate(if (signUp) Screen.Login else Screen.SignUp)
     }, contentAlignment = Alignment.Center) {
         Text(footer, fontSize = (15 * scale).sp, letterSpacing = 0.sp)
@@ -654,11 +669,11 @@ private fun Frame.Menu(navigate: (Screen) -> Unit, logout: () -> Unit, notice: (
         contentAlignment = Alignment.CenterEnd) {
         Text("Log Out", color = Blue, fontSize = (15 * scale).sp)
     }
-    Label("Hi Msjus!", 25, 72, 365, 52)
-    Label("What would you like to do today?", 25, 143, 360, 15, Gray, FontWeight.Light)
+    Label("Hi Msjus!", 27, 91, 365, 52)
+    Label("What would you like to do today?", 32, 157, 360, 15, Blue, FontWeight.Light)
     Art(R.drawable.menu_mascot, 238, 196, 117, 122)
-    Box(card(19, 302, 179, 153, Blue).clickable { navigate(Screen.Request) })
-    Box(card(217, 302, 179, 153).clickable { navigate(Screen.Offer) })
+    Box(card(19, 302, 179, 153, Blue, radius = 12, shadow = true).clickable { navigate(Screen.Request) })
+    Box(card(217, 302, 179, 153, radius = 12).clickable { navigate(Screen.Offer) })
     Label("Request\nA Pick Up", 38, 322, 151, 24, White)
     Label("Can’t collect your package?\nFind a student to help.", 38, 393, 154, 12, White, FontWeight.Light)
     Label("Collect\nPackage", 238, 322, 148, 24)
@@ -672,13 +687,13 @@ private fun Frame.Menu(navigate: (Screen) -> Unit, logout: () -> Unit, notice: (
         Triple("Aras Kargo", "Delivered • 08 Sep 2026", "Delivered"),
     ).forEachIndexed { index, (carrier, summary, status) ->
         val y = 562 + index * 90
-        Box(card(19, y, 375, 77))
+        Box(card(19, y, 375, 77, radius = 12))
         Box(area(29, y + 10, 57, 57).background(Blue.copy(alpha = 0.38f), RoundedCornerShape(13.dp)))
         Art(R.drawable.package_box, 38, y + 24, 39, 28)
         Label(carrier, 103, y + 14, 180, 20)
         Label(summary, 103, y + 45, 190, 12, Blue, FontWeight.Light)
         Box(area(296, y + 24, 91, 32).background(
-            if (index == 0) Blue.copy(alpha = 0.38f) else Color(0xFFBDFCC0),
+            if (index == 0) Color(0x545A7FF3) else Color(0x6194F994),
             RoundedCornerShape(13.dp)
         ), contentAlignment = Alignment.Center) {
             Text(status, color = White, fontWeight = FontWeight.Bold, fontSize = (13 * scale).sp)
@@ -722,9 +737,11 @@ private fun Frame.Pickup(
     }
     val carrier = carriers.firstOrNull { it.carrierId == carrierId }?.name.orEmpty()
     var expanded by remember { mutableStateOf(false) }
-    Label(if (offer) "I can pick up an\nadditional package" else "I need someone to\npick up my package",
-        49, if (offer) 170 else 135, 314, 30, center = true)
-    Box(card(76, if (offer) 412 else 368, 260, 58).clickable {
+    Label("Select Delivery Company", 16, 63, 380, 26, center = true)
+    Label("We'll match you with a student using the same\ndelivery company.", 40, 170, 332, 15,
+        Color(0x80000000), FontWeight.Medium, center = true)
+    Label("Delivery Company", 56, 356, 300, 20, weight = FontWeight.SemiBold)
+    Box(card(56, 390, 304, 68, shadow = true).clickable {
             if (token == null) {
                 navigate(Screen.Login)
             } else if (!loading && !submitting && submission == null) {
@@ -738,14 +755,14 @@ private fun Frame.Pickup(
                     loading -> "Loading..."
                     loadError -> "Tap to retry"
                     carriers.isEmpty() && token != null -> "No companies - refresh"
-                    else -> carrier.ifEmpty { "Delivery Company Name" }
-                }, color = Blue, fontWeight = FontWeight.Light,
+                    else -> carrier.ifEmpty { "Select a Company" }
+                }, color = if (carrier.isEmpty()) Hint else Blue, fontWeight = FontWeight.SemiBold,
                 fontSize = (16 * scale).sp)
             Text("⌄", color = Blue, fontSize = (22 * scale).sp, fontWeight = FontWeight.Bold)
         }
         DropdownMenu(
             expanded, onDismissRequest = { expanded = false },
-            modifier = Modifier.width((260 * scale).dp),
+            modifier = Modifier.width((304 * scale).dp),
             containerColor = White,
             shape = RoundedCornerShape(13.dp),
         ) {
@@ -760,7 +777,7 @@ private fun Frame.Pickup(
             }
         }
     }
-    Action(if (submitting) "Submitting..." else "Continue", if (offer) 618 else 561) {
+    Action(if (submitting) "Submitting..." else "Continue", 610) {
         if (token == null) {
             navigate(Screen.Login)
         } else if (carrierId.isEmpty()) {
@@ -769,22 +786,23 @@ private fun Frame.Pickup(
             onSubmit(offer, carrierId)
         }
     }
-    if (offer) Art(R.drawable.offer_mascot, 236, 722, 200, 175, mirror = true)
+    if (offer) Art(R.drawable.offer_mascot, 206, 701, 224, 197, mirror = true)
     else Art(R.drawable.request_mascot, 206, 701, 224, 197, mirror = true)
-    Navigation(navigate, notice)
+    Navigation(navigate, notice, active = 1)
 }
 
 @Composable
 private fun Frame.Waiting(
     message: String,
     navigate: (Screen) -> Unit,
-    retry: () -> Unit
+    retry: () -> Unit,
+    notice: (String) -> Unit
 ) {
-    Label("Finding a match", 40, 135, 332, 30, center = true)
-    Art(R.drawable.match_mascots, 23, 264, 365, 188)
+    Label("Finding a match", 16, 98, 380, 26, center = true)
+    Art(R.drawable.match_mascots, 33, 266, 331, 170)
     Label(message, 40, 520, 332, 20, center = true)
-    Action("Check now", 690, action = retry)
-    Link("Back to menu", 778) { navigate(Screen.Menu) }
+    Action("Check now", 710, action = retry)
+    Navigation(navigate, notice, active = 1)
 }
 
 @Composable
@@ -794,20 +812,22 @@ private fun Frame.Match(
     next: () -> Unit,
     notice: (String) -> Unit
 ) {
-    Label("It’s a Match", 50, 132, 313, 30, center = true)
-    Art(R.drawable.match_mascots, 23, 264, 365, 188)
-    Label("Your role", 40, 532, 332, 20, Gray, FontWeight.Medium, center = true)
+    Label("It’s a Match!", 20, 65, 373, 26, center = true)
     Label(when (match?.viewerRole) {
-        "REQUESTER" -> "Requester"
-        "HELPER" -> "Helper"
-        else -> "Unavailable"
-    }, 40, 572, 332, 36, center = true)
+        "REQUESTER" -> "Share your parcel information with your match."
+        "HELPER" -> "Your match will share the parcel details with you."
+        else -> "Match unavailable"
+    }, 20, 128, 372, 15, Color(0x80000000), FontWeight.Medium, center = true)
+    Art(R.drawable.match_mascots, 33, 266, 331, 170)
+    Label("You Matched With", 40, 543, 332, 24, Color.Black, FontWeight.Medium, center = true)
+    // API henüz eşleşilen kişinin adını göndermiyor.
+    Label("A Student", 40, 574, 332, 48, Green, center = true)
     Action("Continue", 710) {
         if (match?.status == "MATCHED") next()
         else notice("This match is not active.")
     }
-    Link("Back to menu", 778) { navigate(Screen.Menu) }
-    Navigation(navigate, notice)
+    Link("Cancel this match.", 779, Pink) { notice("Cancelling a match is not available yet.") }
+    Navigation(navigate, notice, active = 1)
 }
 
 @Composable
@@ -866,29 +886,38 @@ private fun Frame.Details(
     }
 
     if (editing) {
-        Label("Enter Details", 35, 132, 342, 30, center = true)
+        Label("Enter Details", 35, 95, 342, 26, center = true)
         Label(
             when {
                 !allowed || token == null -> "Match unavailable"
                 loading -> "Loading details..."
                 loadFailed -> "Unable to load details"
-                else -> "These details will be sent to your match"
+                else -> "Share your parcel information with your match."
             },
-            35, 186, 342, 15, Gray, FontWeight.Light, center = true
+            20, 158, 372, 15, Navy, FontWeight.Medium, center = true
         )
 
-        Field("Pick up Code", 289, pickupCode) {
+        Label("Pick up Code", 53, 260, 300, 20, weight = FontWeight.SemiBold)
+        Field("Pick up Code", 289, pickupCode, x = 53, width = 304, height = 68,
+            hint = "Enter Pick up Code", hintColor = Hint, hintWeight = FontWeight.SemiBold, shadow = true) {
             if (!loading && !saving && !loadFailed && allowed)
                 pickupCode = it.take(128)
         }
-        Field("Tracking Code", 380, trackingCode) {
+        Label("Tracking Number", 55, 373, 300, 20, weight = FontWeight.SemiBold)
+        Field("Tracking Number", 407, trackingCode, x = 55, width = 304, height = 68,
+            hint = "Enter Tracking Number", hintColor = Hint, hintWeight = FontWeight.SemiBold, shadow = true) {
             if (!loading && !saving && !loadFailed && allowed)
                 trackingCode = it.take(128)
         }
-        Field("Notes (Optional)", 471, notes) {
+        Label("Notes (Optional)", 56, 494, 300, 20, weight = FontWeight.SemiBold)
+        Field("Notes (Optional)", 523, notes, x = 56, width = 304, height = 68,
+            hint = "Anything your match should know?", hintColor = Hint, hintWeight = FontWeight.SemiBold,
+            shadow = true) {
             if (!loading && !saving && !loadFailed && allowed)
                 notes = it.take(500)
         }
+        Label("Your parcel details will only be shared\nwith your match.", 82, 602, 300, 14,
+            Color(0x80021C6D), FontWeight.Medium)
 
         Action(
             when {
@@ -896,7 +925,7 @@ private fun Frame.Details(
                 loading -> "Loading..."
                 loadFailed -> "Retry"
                 else -> "Send Details"
-            }, 624
+            }, 716
         ) {
             when {
                 !allowed || token == null || matchId == null ->
@@ -931,8 +960,9 @@ private fun Frame.Details(
                 }
             }
         }
+        Link("Cancel this match", 783, Pink) { notice("Cancelling a match is not available yet.") }
     } else {
-        Label("Package Details", 50, 76, 313, 30, center = true)
+        Label("Package Details", 50, 94, 313, 26, center = true)
         Label(
             when {
                 !allowed || token == null -> "Match unavailable"
@@ -941,14 +971,14 @@ private fun Frame.Details(
                 details == null -> "Waiting for the requester to share details"
                 else -> "Your match shared these details"
             },
-            40, 144, 332, 15, Gray, FontWeight.Light, center = true
+            20, 152, 372, 15, Color.Black, FontWeight.Normal, center = true
         )
 
         Column(
-            card(48, 264, 316, 390)
+            card(48, 232, 316, 390)
                 .verticalScroll(rememberScrollState())
-                .padding((28 * scale).dp),
-            verticalArrangement = Arrangement.spacedBy((22 * scale).dp)
+                .padding((31 * scale).dp),
+            verticalArrangement = Arrangement.spacedBy((55 * scale).dp)
         ) {
             listOf(
                 "Pick Up Code" to details?.pickupCode,
@@ -962,10 +992,11 @@ private fun Frame.Details(
                         fontWeight = FontWeight.Black,
                         fontSize = (20 * scale).sp
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height((9 * scale).dp))
                     Text(
                         value ?: if (details != null) "No notes" else "Not available yet",
                         color = Color.Black,
+                        fontWeight = FontWeight.Light,
                         fontSize = (19 * scale).sp
                     )
                 }
@@ -976,7 +1007,7 @@ private fun Frame.Details(
             if (loading) "Loading..."
             else if (details == null) "Check Again"
             else "Got It",
-            690
+            668, x = 47, width = 319, size = 18
         ) {
             if (!loading) {
                 if (details == null) retry++
@@ -985,12 +1016,12 @@ private fun Frame.Details(
         }
 
         if (details != null) {
-            Link("Refresh details", 762) { retry++ }
+            Link("Refresh details", 772) { retry++ }
         }
+        Link("Cancel this match.", 737, Coral) { notice("Cancelling a match is not available yet.") }
     }
 
-    Link("Back to menu", 808) { navigate(Screen.Menu) }
-    Navigation(navigate, notice)
+    Navigation(navigate, notice, active = 1)
 }
 
 
