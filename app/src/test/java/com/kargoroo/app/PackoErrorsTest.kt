@@ -33,6 +33,14 @@ class PackoErrorsTest {
     }
 
     @Test
+    fun tooManyAttemptsAsksToWait() {
+        assertEquals(
+            "Too many attempts. Please wait 15 minutes.",
+            loginErrorMessage(parseApiError(429, """{"code":"TOO_MANY_ATTEMPTS"}"""))
+        )
+    }
+
+    @Test
     fun serverErrorShowsReference() {
         val error = parseApiError(500, """{"code":"INTERNAL_ERROR","requestId":"req_9"}""")
         assertEquals("Server error. Please try again. (Ref: req_9)", errorMessage(error, "x"))
