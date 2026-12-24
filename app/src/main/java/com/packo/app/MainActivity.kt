@@ -9,12 +9,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,12 +110,13 @@ internal enum class Screen { Welcome, Login, SignUp, Menu, Request, Offer, Waiti
     ParcelHistory, Standing, CommunityRules, OutOfCredits, MissedMeeting, CollectingPaused,
     Suspended, Closed, Report, ReportStatus, TellSide, CreditException, Appeal }
 
-private val entryScreens = setOf(Screen.Welcome, Screen.Login, Screen.SignUp,
-    Screen.ForgotPassword, Screen.Verification, Screen.NewPassword)
 private val accountScreens = setOf(Screen.Menu, Screen.Profile, Screen.Settings, Screen.ParcelHistory,
     Screen.Standing, Screen.OutOfCredits, Screen.MissedMeeting, Screen.CollectingPaused, Screen.Suspended,
     Screen.Closed, Screen.Help, Screen.Report, Screen.ReportStatus, Screen.TellSide, Screen.CreditException, Screen.Appeal)
-private const val EntryFadeMillis = 240
+// Figma "Smart Animate": 0,3 sn ease-in-out sayfa geçişi.
+private const val PageFadeMillis = 300
+// Alt menünün bir önceki sekmesi; tümsek oradan yeni sekmeye kayar.
+private var lastNavTab = -1
 private const val MascotLoopMillis = 1050
 
 @Composable
@@ -589,16 +592,14 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                 targetState = screen,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    if (initialState in entryScreens && targetState in entryScreens) {
-                        fadeIn(tween(EntryFadeMillis)) togetherWith fadeOut(tween(EntryFadeMillis))
-                    } else {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    }
+                    // Yeni sayfa eskisinin üstünde belirir; ortak öğeler solmaz.
+                    fadeIn(tween(PageFadeMillis, easing = EaseInOut)) togetherWith
+                        ExitTransition.KeepUntilTransitionsFinished
                 },
                 label = "Packo screen",
             ) { shown ->
                 val scroll = rememberScrollState()
-                Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxSize().background(Background).verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.width(width).height((917 * verticalScale).dp).clipToBounds()) {
                         CompositionLocalProvider(LocalAccount provides account) { with(frame) {
                             when (shown) {
@@ -839,10 +840,28 @@ internal class Frame(val scale: Float, val verticalScale: Float) {
         val labels = listOf("Home", "Parcel history", "Help", "Profile")
         // Figma'daki ikon merkezleri.
         val centers = listOf(50, 155, 258, 361)
-        Art(R.drawable.nav_wave, centers[active] - if (active == 0) 47 else 52, 840, 100, 46)
-        if (active != 0) Box(area(centers[active] - 21, 855, 42, 42).background(Blue, CircleShape))
+        // Figma "Gentle" yayı (stiffness 100, damping 15).
+        val from = remember { if (lastNavTab < 0) active else lastNavTab }
+        val progress = remember { Animatable(if (from == active) 1f else 0f) }
+        LaunchedEffect(active) {
+            lastNavTab = active
+            progress.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 100f))
+        }
+        val p = progress.value
+        fun between(a: Int, b: Int) = a + (b - a) * p
+        fun wave(tab: Int) = centers[tab] - if (tab == 0) 47 else 52
+        Image(painterResource(R.drawable.nav_wave), null,
+            area(between(wave(from), wave(active)), 840, 100, 46), contentScale = ContentScale.FillBounds)
+        if (active != 0 || from != 0) {
+            Box(area(between(centers[from], centers[active]) - 21, 855, 42, 42).background(Blue, CircleShape))
+        }
         icons.forEachIndexed { index, icon ->
-            val centerY = if (index != active) 887 else 872
+            val raised = when {
+                index == active -> if (from == active) 1f else p
+                index == from -> 1f - p
+                else -> 0f
+            }
+            val centerY = 887f - 15f * raised
             Box(area(centers[index] - 28, centerY - 20, 56, 41).clickable(role = Role.Button) {
                 when (index) {
                     0 -> navigate(Screen.Menu)
