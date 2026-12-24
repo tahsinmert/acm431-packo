@@ -7,6 +7,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -135,7 +138,8 @@ internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit
         else account.update(org.json.JSONObject().put("notificationsEnabled", it))
     })
     Box(area(207, 298, 42, 21).background(if (notifications) Soft else Track, CircleShape))
-    Box(area(if (notifications) 232 else 208, 299, 18, 18).background(Blue, CircleShape))
+    val knob by animateFloatAsState(if (notifications) 232f else 208f, tween(300, easing = EaseOut), label = "switch")
+    Box(area(knob, 299, 18, 18).background(Blue, CircleShape))
 
     Label("Phone Number", 80, 370, 130, 14)
     Label(phone, 210, 372, 130, 16, Blue, FontWeight.Light)

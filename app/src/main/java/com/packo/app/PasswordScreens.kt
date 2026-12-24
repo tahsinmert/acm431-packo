@@ -1,5 +1,9 @@
 package com.packo.app
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
@@ -8,7 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -96,6 +104,14 @@ internal fun Frame.NewPassword(save: (String) -> Unit, notice: (String) -> Unit)
     var confirm by remember { mutableStateOf("") }
 
     Label("New Password", 20, 95, 372, 26, center = true)
+    // Figma: 0,8 sn sonra maskot kutunun arkasından 0,3 sn'de (linear) yükselir.
+    val hidden = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { hidden.animateTo(0f, tween(300, delayMillis = 800, easing = LinearEasing)) }
+    Box(area(127, 207, 146, 80).clipToBounds()) {
+        Image(painterResource(R.drawable.newpw_body), null,
+            Modifier.fillMaxSize().graphicsLayer { translationY = size.height * hidden.value * (83f / 80f) },
+            contentScale = ContentScale.FillBounds)
+    }
     Field("Password", 287, password, x = 43, hint = "Enter new password") { password = it }
     Field("Password", 369, confirm, x = 43, hint = "Confirm Password") { confirm = it }
     Art(R.drawable.password_hands, 93, 264, 215, 42)
