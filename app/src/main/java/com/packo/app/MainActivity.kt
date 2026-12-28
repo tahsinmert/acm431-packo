@@ -88,7 +88,6 @@ internal val Blue = Color(0xFF597FF3)
 private val Gray = Color(0xFF57585D)
 private val White = Color.White
 private val Hint = Color(0xFFB3C6FF)
-private val Navy = Color(0xFF021C6D)
 private val Green = Color(0xFF7FF359)
 private val Pink = Color(0xFFFF8888)
 @OptIn(ExperimentalTextApi::class)
@@ -805,21 +804,6 @@ internal class Frame(val scale: Float, val verticalScale: Float) {
     }
 
     @Composable
-    fun LockIcon(x: Int, y: Int, color: Color) {
-        Canvas(area(x, y, 16, 18)) {
-            val line = Stroke(width = size.width / 9, cap = StrokeCap.Round)
-            drawRoundRect(color, Offset(line.width / 2, size.height * 0.45f),
-                Size(size.width - line.width, size.height * 0.52f), CornerRadius(line.width), style = line)
-            drawArc(color, 180f, 180f, false, Offset(size.width * 0.22f, line.width / 2),
-                Size(size.width * 0.56f, size.height * 0.5f), style = line)
-            drawLine(color, Offset(size.width * 0.22f, size.height * 0.26f),
-                Offset(size.width * 0.22f, size.height * 0.45f), line.width)
-            drawLine(color, Offset(size.width * 0.78f, size.height * 0.26f),
-                Offset(size.width * 0.78f, size.height * 0.45f), line.width)
-        }
-    }
-
-    @Composable
     fun CheckBoxIcon(x: Int, y: Int, checked: Boolean) {
         val shape = RoundedCornerShape((2 * scale).dp)
         Box(area(x, y, 18, 18).then(if (checked) Modifier.background(Blue, shape) else Modifier.border(2.dp, Blue, shape)),
@@ -1031,11 +1015,9 @@ private fun Frame.Pickup(
     }
     val carrier = carriers.firstOrNull { it.carrierId == carrierId }?.name.orEmpty()
     var expanded by remember { mutableStateOf(false) }
-    Label("Select Delivery Company", 16, 63, 380, 26, center = true)
-    Label("We'll match you with a student using the same\ndelivery company.", 40, 170, 332, 15,
-        OnPageSoft, FontWeight.Medium, center = true)
-    Label("Delivery Company", 56, 356, 300, 20, weight = FontWeight.SemiBold)
-    Box(card(56, 390, 304, 68, shadow = true).clickable {
+    Label(if (offer) "I can pick up an\nadditional package" else "I need someone to pick\nup my package",
+        43, 90, 326, 26, center = true)
+    Box(card(43, 309, 319, 57).clickable {
             if (token == null) {
                 navigate(Screen.Login)
             } else if (!loading && !submitting && submission == null) {
@@ -1049,14 +1031,15 @@ private fun Frame.Pickup(
                     loading -> "Loading..."
                     loadError -> "Tap to retry"
                     carriers.isEmpty() && token != null -> "No companies - refresh"
-                    else -> carrier.ifEmpty { "Select a Company" }
-                }, color = if (carrier.isEmpty()) Hint else Blue, fontWeight = FontWeight.SemiBold,
+                    else -> carrier.ifEmpty { "Delivery Company Name" }
+                }, color = if (carrier.isEmpty()) Hint else Blue,
+                fontWeight = if (carrier.isEmpty()) FontWeight.Light else FontWeight.SemiBold,
                 fontSize = (16 * scale).sp)
-            Text("⌄", color = Blue, fontSize = (22 * scale).sp, fontWeight = FontWeight.Bold)
+            Image(painterResource(R.drawable.icon_chevron_down), null, Modifier.size((21 * scale).dp))
         }
         DropdownMenu(
             expanded, onDismissRequest = { expanded = false },
-            modifier = Modifier.width((304 * scale).dp),
+            modifier = Modifier.width((319 * scale).dp),
             containerColor = Surface,
             shape = RoundedCornerShape(13.dp),
         ) {
@@ -1071,7 +1054,7 @@ private fun Frame.Pickup(
             }
         }
     }
-    Action(if (submitting) "Submitting..." else "Continue", 610) {
+    Solid(if (submitting) "Submitting..." else "Continue", 380, x = 43) {
         if (token == null) {
             navigate(Screen.Login)
         } else if (carrierId.isEmpty()) {
@@ -1080,8 +1063,7 @@ private fun Frame.Pickup(
             onSubmit(offer, carrierId)
         }
     }
-    if (offer) Art(R.drawable.offer_mascot, 206, 701, 224, 197, mirror = true)
-    else Art(R.drawable.request_mascot, 206, 701, 224, 197, mirror = true)
+    Art(R.drawable.request_mascot, 122, 643, 327, 287, mirror = true)
     Navigation(navigate, notice, active = 1)
 }
 
@@ -1182,47 +1164,40 @@ private fun Frame.Details(
     }
 
     if (editing) {
-        Label("Enter Details", 35, 95, 342, 26, center = true)
+        Label("Enter Details", 35, 96, 342, 26, center = true)
         Label(
             when {
                 !allowed || token == null -> "Match unavailable"
                 loading -> "Loading details..."
                 loadFailed -> "Unable to load details"
-                else -> "Share your parcel information with your match."
+                else -> "These details will be sent to your match"
             },
-            20, 158, 372, 15, if (darkMode) OnPage else Navy, FontWeight.Medium, center = true
+            20, 143, 372, 15, OnPage, FontWeight.Normal, center = true
         )
 
-        Label("Pick up Code", 53, 260, 300, 20, weight = FontWeight.SemiBold)
-        Field("Pick up Code", 289, pickupCode, x = 53, width = 304, height = 68,
-            hint = "Enter Pick up Code", hintColor = Hint, hintWeight = FontWeight.SemiBold, shadow = true) {
+        Field("Pick up Code", 289, pickupCode, x = 43, width = 319, height = 57,
+            hint = "Pick up Code", hintColor = Hint, hintWeight = FontWeight.Light) {
             if (!loading && !saving && !loadFailed && allowed)
                 pickupCode = it.take(128)
         }
-        Label("Tracking Number", 55, 373, 300, 20, weight = FontWeight.SemiBold)
-        Field("Tracking Number", 407, trackingCode, x = 55, width = 304, height = 68,
-            hint = "Enter Tracking Number", hintColor = Hint, hintWeight = FontWeight.SemiBold, shadow = true) {
+        Field("Tracking Code", 371, trackingCode, x = 43, width = 319, height = 57,
+            hint = "Tracking Code", hintColor = Hint, hintWeight = FontWeight.Light) {
             if (!loading && !saving && !loadFailed && allowed)
                 trackingCode = it.take(128)
         }
-        Label("Notes (Optional)", 56, 494, 300, 20, weight = FontWeight.SemiBold)
-        Field("Notes (Optional)", 523, notes, x = 56, width = 304, height = 68,
-            hint = "Anything your match should know?", hintColor = Hint, hintWeight = FontWeight.SemiBold,
-            shadow = true) {
+        Field("Notes (Optional)", 453, notes, x = 43, width = 319, height = 57,
+            hint = "Notes (Optional)", hintColor = Hint, hintWeight = FontWeight.Light) {
             if (!loading && !saving && !loadFailed && allowed)
                 notes = it.take(500)
         }
-        LockIcon(58, 606, if (darkMode) OnPageSoft else Color(0x80021C6D))
-        Label("Your parcel details will only be shared\nwith your match.", 82, 602, 300, 14,
-            if (darkMode) OnPageSoft else Color(0x80021C6D), FontWeight.Medium)
 
-        Action(
+        Solid(
             when {
                 saving -> "Sending..."
                 loading -> "Loading..."
                 loadFailed -> "Retry"
                 else -> "Send Details"
-            }, 716
+            }, 707, x = 46
         ) {
             when {
                 !allowed || token == null || matchId == null ->
@@ -1258,7 +1233,7 @@ private fun Frame.Details(
                 }
             }
         }
-        Link("Cancel this match", 783, Pink, cancel)
+        Link("Cancel this match.", 779, Pink, cancel)
     } else if (allowed && token != null && !loading && !loadFailed && details == null) {
         // Figma: "Waiting for Package Details". Bilgiler gelince ekran kendiliğinden değişir.
         LaunchedEffect(token, matchId) {
