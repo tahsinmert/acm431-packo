@@ -62,7 +62,7 @@ internal fun Frame.Verification(
     var code by remember { mutableStateOf("") }
 
     Label("Verification", 20, 95, 372, 26, center = true)
-    Label("Enter verification code", 20, 152, 372, 24, Color.Black, FontWeight.Normal, center = true)
+    Label("Enter verification code", 20, 152, 372, 24, OnPage, FontWeight.Normal, center = true)
 
     BasicTextField(
         value = code,
@@ -82,7 +82,7 @@ internal fun Frame.Verification(
     }
 
     val resend = buildAnnotatedString {
-        withStyle(SpanStyle(color = Color.Black, fontWeight = FontWeight.ExtraLight)) { append("Didn’t receive a code?  ") }
+        withStyle(SpanStyle(color = OnPage, fontWeight = FontWeight.ExtraLight)) { append("Didn’t receive a code?  ") }
         withStyle(SpanStyle(color = Blue, fontWeight = FontWeight.Medium)) { append("Resend.") }
     }
     Box(area(56, 388, 300, 28).clickable(onClick = resendCode),
@@ -135,7 +135,7 @@ private fun Frame.LockedNavigation(notice: (String) -> Unit) {
 @Composable
 private fun Frame.LogInFooter(navigate: (Screen) -> Unit) {
     val footer = buildAnnotatedString {
-        withStyle(SpanStyle(color = Color.Black)) { append("Already have an account?  ") }
+        withStyle(SpanStyle(color = OnPage)) { append("Already have an account?  ") }
         withStyle(SpanStyle(color = Blue, fontWeight = FontWeight.SemiBold)) { append("Log In.") }
     }
     Box(area(56, 710, 300, 28).clickable { navigate(Screen.Login) }, contentAlignment = Alignment.Center) {
