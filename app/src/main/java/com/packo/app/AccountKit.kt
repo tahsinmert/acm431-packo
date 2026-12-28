@@ -56,7 +56,7 @@ internal fun Frame.Txt(
 @Composable
 internal fun Frame.PageTitle(title: String, subtitle: String, y: Int = 48) {
     Label(title, 6, y, 400, 30, center = true)
-    Txt(subtitle, 16, y + 45, 380, color = Muted, align = TextAlign.Center)
+    Txt(subtitle, 16, y + 45, 380, color = OnPageSoft, align = TextAlign.Center)
 }
 
 @Composable
@@ -84,7 +84,7 @@ internal fun Frame.Pill(text: String, x: Int, y: Int, width: Int, fill: Color, c
 internal fun Frame.Chip(text: String, x: Int, y: Int, width: Int, selected: Boolean, pick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     val box = if (selected) area(x, y, width, 34).background(Blue, shape)
-        else area(x, y, width, 34).background(Color.White, shape)
+        else area(x, y, width, 34).background(Surface, shape)
     Box(box.drawBehind {
         if (!selected) drawRoundRect(Color(0xFFB3C6FF), style = Stroke(1.dp.toPx()),
             cornerRadius = CornerRadius(size.height / 2))

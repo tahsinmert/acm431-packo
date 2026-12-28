@@ -1,5 +1,14 @@
 package com.packo.app
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,24 +47,28 @@ private val Parcels = listOf(
 @Composable
 internal fun Frame.ParcelHistory(back: () -> Unit, navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     var selected by remember { mutableStateOf<Parcel?>(null) }
+    var photo by remember { mutableStateOf(false) }
 
     Label("Parcel History", 16, 97, 380, 32, center = true)
     val account = LocalAccount.current
-    val parcels = account?.history?.take(5)?.map {
+    val parcels = account?.history?.map {
         Parcel(it.partner, it.carrier, it.status.lowercase().replaceFirstChar(Char::uppercase), "-",
             formatTime(it.updatedAt), it.email ?: "-")
     } ?: Parcels
     if (parcels.isEmpty()) Label("No parcels yet.", 16, 280, 380, 16, Blue, FontWeight.Light, center = true)
-    parcels.forEachIndexed { index, parcel ->
-        val x = 41 - index * 2
-        val y = 258 + index * 91
-        Box(card(x, y, 310, 66).clickable(role = Role.Button) { selected = parcel })
-        Txt(parcel.name, x + 33, y + 15, 150, color = Blue, weight = FontWeight.SemiBold)
-        Txt(parcel.carrier, x + 33, y + 33, 150, color = Color(0xFFFFA8A8))
-        Box(area(231, y + 15, 91, 32).background(Color(0xFFC4FAC4), RoundedCornerShape((13 * scale).dp)),
-            contentAlignment = Alignment.Center) {
-            Text(parcel.status, color = Color.White, fontWeight = FontWeight.Bold,
-                fontSize = (13 * scale).sp, letterSpacing = 0.sp)
+    LazyColumn(area(0, 250, 412, 455)) {
+        itemsIndexed(parcels) { index, parcel ->
+            val x = 41 - (index % 5) * 2
+            Box(Modifier.fillMaxWidth().height((91 * verticalScale).dp)) {
+                Box(card(x, 8, 310, 66).clickable(role = Role.Button) { selected = parcel })
+                Txt(parcel.name, x + 33, 23, 150, color = Blue, weight = FontWeight.SemiBold)
+                Txt(parcel.carrier, x + 33, 41, 150, color = Color(0xFFFFA8A8))
+                Box(area(231, 23, 91, 32).background(Color(0xFFC4FAC4), RoundedCornerShape((13 * scale).dp)),
+                    contentAlignment = Alignment.Center) {
+                    Text(parcel.status, color = Color.White, fontWeight = FontWeight.Bold,
+                        fontSize = (13 * scale).sp, letterSpacing = 0.sp)
+                }
+            }
         }
     }
     TextAction("Go Back.", 716, size = 18, action = back)
@@ -63,16 +76,18 @@ internal fun Frame.ParcelHistory(back: () -> Unit, navigate: (Screen) -> Unit, n
 
     selected?.let { parcel ->
         ParcelInformation(parcel, { selected = null }) {
-            notice("The parcel photo is not available yet.")
+            // Gerçek fotoğraflar yükleme eklenince gelecek; önizlemede örnek görsel var.
+            if (account == null) photo = true else notice("The parcel photo is not available yet.")
         }
     }
+    if (photo) ParcelPhoto({ photo = false }, notice)
 }
 
 @Composable
 private fun ParcelInformation(parcel: Parcel, close: () -> Unit, showPhoto: () -> Unit) {
     Dialog(onDismissRequest = close) {
         val shape = RoundedCornerShape(16.dp)
-        Box(Modifier.fillMaxWidth().background(Color.White, shape).border(0.5.dp, Blue, shape)) {
+        Box(Modifier.fillMaxWidth().background(Surface, shape).border(0.5.dp, Blue, shape)) {
             Image(painterResource(R.drawable.parcel_avatar), null,
                 Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 16.dp).size(78.dp, 68.dp))
             Column(Modifier.padding(horizontal = 22.dp, vertical = 32.dp),
@@ -92,6 +107,32 @@ private fun ParcelInformation(parcel: Parcel, close: () -> Unit, showPhoto: () -
                 Text("Parcel photo", Modifier.border(0.5.dp, Blue, button)
                     .clickable(role = Role.Button, onClick = showPhoto).padding(horizontal = 10.dp, vertical = 7.dp),
                     color = Blue, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Kargo fotoğrafı; sağ alttaki ikonla kullanıcının seçtiği yere kaydedilir. */
+@Composable
+private fun ParcelPhoto(close: () -> Unit, notice: (String) -> Unit) {
+    val context = LocalContext.current
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.package_box)
+                context.contentResolver.openOutputStream(uri)!!.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }.getOrDefault(false)
+            notice(if (saved) "Photo saved." else "The photo could not be saved.")
+        }
+    }
+    Dialog(onDismissRequest = close) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.75f).background(Surface, RoundedCornerShape(16.dp))) {
+            Image(painterResource(R.drawable.package_box), "Parcel photo",
+                Modifier.fillMaxWidth().padding(32.dp).align(Alignment.Center), contentScale = ContentScale.FillWidth)
+            Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp).background(Blue, CircleShape)
+                .clickable(role = Role.Button, onClickLabel = "Download photo") { save.launch("packo-parcel.png") },
+                contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.ic_download), "Download photo", Modifier.size(26.dp))
             }
         }
     }

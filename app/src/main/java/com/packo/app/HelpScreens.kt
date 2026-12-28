@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
  * "Your reports" kartı tasarımdaki örnek içeriktir.
  */
 
-private val Alert = Color(0x4DFF6868)
+private val Alert: Color get() = if (darkMode) Color(0xFFFBE3E1) else Color(0x4DFF6868)
 
 @Composable
 internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, report: (Int) -> Unit, notice: (String) -> Unit) {
@@ -109,13 +109,13 @@ internal fun Frame.Faq(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(-1) }
 
     Label("FQA", 34, 98, 300, 36)
-    Label("Find answers to frequently asked questions.", 34, 140, 360, 15, Color(0xFF57585D), FontWeight.Medium)
+    Label("Find answers to frequently asked questions.", 34, 140, 360, 15, OnPageSoft, FontWeight.Medium)
     Art(R.drawable.faq_mascot, 264, 189, 105, 61)
 
     Column(area(20, 244, 372, 660).verticalScroll(rememberScrollState())) {
         Questions.forEachIndexed { index, (question, answer) ->
             val shape = RoundedCornerShape((13 * scale).dp)
-            Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(0.5.dp, Blue, shape)
+            Column(Modifier.fillMaxWidth().clip(shape).background(Surface).border(0.5.dp, Blue, shape)
                 .clickable(role = Role.Button) { open = if (open == index) -1 else index }) {
                 Row(Modifier.fillMaxWidth().heightIn(min = (68 * scale).dp).padding(horizontal = (15 * scale).dp),
                     verticalAlignment = Alignment.CenterVertically) {
