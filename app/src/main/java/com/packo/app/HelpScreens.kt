@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /*
- * ÜYE 1 — Yardım Merkezi ve sık sorulan sorular (Figma: "Help Center" ve "FQA").
+ * ÜYE 1 — Yardım Merkezi ve sık sorulan sorular (Figma: "Help Center" ve "FAQ").
  *
  * Şikâyet, itiraz ve kredi işlemlerinin backend'i yok. Şikâyet uyarısı ve
  * "Your reports" kartı tasarımdaki örnek içeriktir.
@@ -54,13 +54,13 @@ internal fun Frame.HelpCenter(navigate: (Screen) -> Unit, report: (Int) -> Unit,
         Icon(R.drawable.help_warning_chevron, 356, 197, 18)
     }
 
-    Label("Report something & FQA", 24, 255, 364, 16, Blue, FontWeight.SemiBold)
+    Label("Report something & FAQ", 24, 255, 364, 16, Blue, FontWeight.SemiBold)
     Box(card(24, 290, 364, 207, radius = 16))
     ListRow(R.drawable.help_box, "A package was damaged, wrong or missing", 24, 291, 364, 60) { report(0) }
     ListRow(R.drawable.help_clock, "Someone didn't show up", 24, 351, 364, 49) { report(3) }
     ListRow(R.drawable.help_frown, "Someone behaved inappropriately", 24, 400, 364, 50,
         divider = false, iconTint = Blue) { report(4) }
-    ListRow(R.drawable.help_chat, "FQA", 24, 450, 364, 46, divider = false) { navigate(Screen.Faq) }
+    ListRow(R.drawable.help_chat, "FAQ", 24, 450, 364, 46, divider = false) { navigate(Screen.Faq) }
 
     Label("Credits and decisions", 24, 516, 364, 16, Blue, FontWeight.SemiBold)
     Box(card(24, 551, 376, 149, radius = 16))
@@ -108,7 +108,7 @@ private val Questions = listOf(
 internal fun Frame.Faq(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(-1) }
 
-    Label("FQA", 34, 98, 300, 36)
+    Label("FAQ", 34, 98, 300, 36)
     Label("Find answers to frequently asked questions.", 34, 140, 360, 15, OnPageSoft, FontWeight.Medium)
     Art(R.drawable.faq_mascot, 264, 189, 105, 61)
 
