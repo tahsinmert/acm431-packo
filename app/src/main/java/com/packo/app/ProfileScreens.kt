@@ -1,5 +1,7 @@
 package com.packo.app
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -59,9 +61,9 @@ internal fun Frame.Profile(
     Box(area(39, 178, 64, 64).background(Soft, CircleShape), contentAlignment = Alignment.Center) {
         Text(name.take(1), color = Blue, fontSize = (26 * scale).sp, fontWeight = FontWeight.ExtraBold, fontFamily = Inter)
     }
-    Label(name, 123, 182, 260, 20, Ink, FontWeight.SemiBold)
-    Label(mail, 123, 206, 260, 13, Muted, FontWeight.Normal)
-    Label("Student no. ${studentNumber ?: "20230123"}", 123, 223, 260, 13, Muted, FontWeight.Normal)
+    Label(name, 123, 182, 260, 20, OnPage, FontWeight.SemiBold)
+    Label(mail, 123, 206, 260, 13, OnPageSoft, FontWeight.Normal)
+    Label("Student no. ${studentNumber ?: "20230123"}", 123, 223, 260, 13, OnPageSoft, FontWeight.Normal)
 
     Box(card(24, 309, 364, 207, radius = 16, shadow = true))
     ListRow(R.drawable.profile_shield, "Trust & Credits", 24, 310, 364, 49, badge = credits) {
@@ -124,7 +126,9 @@ internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit
     var sample by rememberSaveable { mutableStateOf(false) }
     val notifications = if (account == null) sample else me?.notifications == true
     val phone = if (account == null) "+905492164875" else me?.phone ?: "Add"
-    val dorm = if (account == null) "Kuzey 2 Kız.." else me?.dorm?.let { if (it.length > 13) it.take(12) + ".." else it } ?: "Add"
+    var sampleDorm by rememberSaveable { mutableStateOf("Kuzey 2 Kız Yurdu Banko") }
+    var choosingDorm by remember { mutableStateOf(false) }
+    val dorm = (if (account == null) sampleDorm else me?.dorm)?.let { if (it.length > 13) it.take(12) + ".." else it } ?: "Add"
     // Düzenlenen alanın JSON adı; null ise pencere kapalı.
     var editing by remember { mutableStateOf<String?>(null) }
 
@@ -147,7 +151,17 @@ internal fun Frame.Settings(navigate: (Screen) -> Unit, notice: (String) -> Unit
 
     Label("My Dorm", 80, 426, 130, 14)
     Label(dorm, 205, 426, 110, 16, Blue, FontWeight.Light)
-    if (account != null) Box(area(200, 418, 150, 38).clickable(role = Role.Button) { editing = "dorm" })
+    Box(area(200, 418, 150, 38).clickable(role = Role.Button) { choosingDorm = true }) {
+        DropdownMenu(choosingDorm, onDismissRequest = { choosingDorm = false }, containerColor = Surface) {
+            Places.forEach { place ->
+                DropdownMenuItem(text = { Text(place, color = Blue) }, onClick = {
+                    choosingDorm = false
+                    if (account == null) sampleDorm = place
+                    else account.update(org.json.JSONObject().put("dorm", place))
+                })
+            }
+        }
+    }
     Image(painterResource(R.drawable.faq_chevron), null, area(317, 432, 15, 10))
 
     Box(area(62, 470, 286, 40).clickable(role = Role.Button) { navigate(Screen.ParcelHistory) })
