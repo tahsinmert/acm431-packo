@@ -72,7 +72,7 @@ internal fun Frame.WaitPickup(navigate: (Screen) -> Unit, notice: (String) -> Un
         "View and confirm pick up photo." to false,
     ), top = 301)
     WaitingHeart()
-    TapAnywhere { navigate(Screen.ConfirmPhoto) }
+    AutoAdvance { navigate(Screen.ConfirmPhoto) }
     Navigation(navigate, notice, active = 1)
 }
 

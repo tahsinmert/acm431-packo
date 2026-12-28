@@ -1,10 +1,10 @@
 package com.packo.app
 
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -43,7 +43,7 @@ internal fun Frame.Solid(text: String, y: Int, fill: Color = Blue, x: Int = 47, 
 internal fun Frame.Outline(text: String, y: Int, x: Int = 47, width: Int = 319, height: Int = 57,
                            action: () -> Unit) {
     val shape = RoundedCornerShape((13 * scale).dp)
-    Box(area(x, y, width, height).clip(shape).background(Color.White).border(0.5.dp, Blue, shape)
+    Box(area(x, y, width, height).clip(shape).background(Surface).border(0.5.dp, Blue, shape)
         .clickable(role = Role.Button, onClick = action), contentAlignment = Alignment.Center) {
         Text(text, color = Blue, fontSize = (18 * scale).sp, fontWeight = FontWeight.Bold,
             fontFamily = Inter, letterSpacing = 0.sp)
@@ -58,7 +58,7 @@ internal fun Frame.Heading(text: String, y: Int = 96, size: Int = 26) {
 
 /** Ortalanmış açıklama metni. */
 @Composable
-internal fun Frame.Body(text: String, y: Int, color: Color = Color.Black, size: Int = 15) {
+internal fun Frame.Body(text: String, y: Int, color: Color = OnPage, size: Int = 15) {
     Label(text, 6, y, 400, size, color, FontWeight.Normal, center = true)
 }
 
@@ -77,11 +77,17 @@ internal fun Frame.BackArrow(y: Int, action: () -> Unit) {
     Icon(R.drawable.help_back, 19, y, 26)
 }
 
-/** Bekleme ekranlarında prototipteki gibi ekrana dokunmak sonraki adımı gösterir. */
+/**
+ * Figma'daki kırmızı okla işaretli bekleme ekranları kendiliğinden geçer.
+ * Karşı tarafın gerçek durumu sunucuya eklenene kadar kısa bir bekleme kullanılır.
+ */
 @Composable
-internal fun Frame.TapAnywhere(action: () -> Unit) {
-    Box(area(0, 0, 412, 830).clickable(
-        interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = action))
+internal fun AutoAdvance(action: () -> Unit) {
+    val current by rememberUpdatedState(action)
+    LaunchedEffect(Unit) {
+        delay(4000)
+        current()
+    }
 }
 
 /** Beyaz kutu içinde kamera simgesi; çekilen fotoğraf varsa onu gösterir. */

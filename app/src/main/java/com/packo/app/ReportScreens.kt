@@ -84,7 +84,7 @@ internal fun Frame.Report(initialKind: Int, navigate: (Screen) -> Unit, notice: 
 
     Section("Which pick-up?", 156)
     Box(card(26, 185, 360, 52).clickable(role = Role.DropdownList) { choosing = true }) {
-        DropdownMenu(choosing, onDismissRequest = { choosing = false }, containerColor = Color.White) {
+        DropdownMenu(choosing, onDismissRequest = { choosing = false }, containerColor = Surface) {
             choices.forEach { (_, label) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { chosen = label; choosing = false })
             }
@@ -119,7 +119,7 @@ internal fun Frame.Report(initialKind: Int, navigate: (Screen) -> Unit, notice: 
     Txt("attached for comparison", 206, 567, 169, 11, Muted, align = TextAlign.Center)
 
     Txt("You can report up to 24 hours after the handover.\nThe other student can reply too.",
-        26, 629, 360, 12, Muted, align = TextAlign.Center)
+        26, 629, 360, 12, OnPageSoft, align = TextAlign.Center)
 
     Solid("Send Report", 721, x = 46) {
         val match = selected?.first
@@ -189,7 +189,7 @@ internal fun Frame.ReportStatus(navigate: (Screen) -> Unit, notice: (String) -> 
         Txt(detail, 83, y + 20, 290, 12, Muted)
     }
     Txt("A damaged box doesn't prove a student is responsible: it may have been damaged before " +
-        "pick-up. Serious cases are shared with the dorm office.", 29, 573, 354, 12, Muted,
+        "pick-up. Serious cases are shared with the dorm office.", 29, 573, 354, 12, OnPageSoft,
         align = TextAlign.Center)
     Outline("Back to Help Center", 718, x = 46) { navigate(Screen.Help) }
     Navigation(navigate, notice, active = 2)
@@ -207,7 +207,7 @@ internal fun Frame.TellSide(navigate: (Screen) -> Unit, notice: (String) -> Unit
     PageTitle("Tell Your Side", "Opened from a notification, or from Help Center.")
 
     if (account != null && open == null) {
-        Txt("Nobody is waiting for your reply.", 26, 260, 360, color = Muted, align = TextAlign.Center)
+        Txt("Nobody is waiting for your reply.", 26, 260, 360, color = OnPageSoft, align = TextAlign.Center)
         Navigation(navigate, notice, active = 2)
         return
     }
@@ -226,9 +226,9 @@ internal fun Frame.TellSide(navigate: (Screen) -> Unit, notice: (String) -> Unit
     Section("Your explanation", 405)
     TextArea(436, 106, text, "It was already dented when the courier gave it to me…") { text = it }
     Txt("✓", 26, 551, 24, 18, Color(0xFF2E8B3E), FontWeight.Bold)
-    Txt("Photos are not attached yet", 56, 555, 320, 13)
+    Txt("Photos are not attached yet", 56, 555, 320, 13, OnPage)
     Txt("Nothing happens to your account during the review.\nIf you don't reply in time, we decide with what we have.",
-        16, 584, 380, 12, Muted, align = TextAlign.Center)
+        16, 584, 380, 12, OnPageSoft, align = TextAlign.Center)
 
     Solid("Send My Reply", 718, x = 46) {
         when {

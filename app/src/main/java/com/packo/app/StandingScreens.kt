@@ -1,5 +1,13 @@
 package com.packo.app
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,7 +66,7 @@ internal fun Frame.Standing(navigate: (Screen) -> Unit, notice: (String) -> Unit
     Box(card(24, 237, 364, 94, shadow = true).then(
         if (BuildConfig.DEBUG) Modifier.combinedClickable(onClick = { detail?.let(navigate) }, onLongClick = { preview = true })
         else Modifier.clickable { detail?.let(navigate) })) {
-        DropdownMenu(preview, onDismissRequest = { preview = false }, containerColor = Color.White) {
+        DropdownMenu(preview, onDismissRequest = { preview = false }, containerColor = Surface) {
             listOf(
                 "Out of Credits" to Screen.OutOfCredits,
                 "Missed a Meeting" to Screen.MissedMeeting,
@@ -159,11 +167,18 @@ private fun Frame.Sheet(top: Int, navigate: (Screen) -> Unit, notice: (String) -
     Menu(navigate, notice)
     Box(area(0, 0, 412, 917).background(Color(0x73000000)).clickable { navigate(Screen.Menu) })
     val shape = RoundedCornerShape(topStart = (32 * scale).dp, topEnd = (32 * scale).dp)
-    Box(area(0, top, 412, 917 - top).background(Color(0xFFFFF9F9), shape).clickable(
-        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-        indication = null) {})
-    Fill(184, top + 12, 44, 5, Color(0xFFD6DEFC), radius = 3)
-    content()
+    // Panel parmakla birlikte iner; yeterince sürüklenirse kapanır.
+    var drag by remember { mutableStateOf(0f) }
+    val limit = with(LocalDensity.current) { (100 * scale).dp.toPx() }
+    Box(Modifier.fillMaxSize().offset { IntOffset(0, drag.roundToInt()) }) {
+        Box(area(0, top, 412, 917 - top).background(Page, shape)
+            .draggable(rememberDraggableState { drag = (drag + it).coerceAtLeast(0f) }, Orientation.Vertical,
+                onDragStopped = { if (drag > limit) navigate(Screen.Menu) else drag = 0f })
+            .clickable(interactionSource = remember {
+                androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {})
+        Fill(184, top + 12, 44, 5, Color(0xFFD6DEFC), radius = 3)
+        content()
+    }
 }
 
 @Composable
@@ -173,10 +188,10 @@ internal fun Frame.OutOfCredits(navigate: (Screen) -> Unit, notice: (String) -> 
         Label("Out of Credits", 16, 548, 380, 28, center = true)
         repeat(3) { Box(area(164 + it * 24, 595, 16, 16).background(Color(0xFFD6DEFC), CircleShape)) }
         Txt("You need 1 credit to request a pick-up. Collect and deliver a package for another student to earn one.",
-            51, 622, 311, color = Muted, align = TextAlign.Center)
+            51, 622, 311, color = OnPageSoft, align = TextAlign.Center)
         Solid("Collect a Package", 759, x = 46) { navigate(Screen.Offer) }
         TextAction("Can't collect right now? Ask for an exception", 820) { navigate(Screen.CreditException) }
-        TextAction("Not now", 848, Muted) { navigate(Screen.Menu) }
+        TextAction("Not now", 848, OnPageSoft) { navigate(Screen.Menu) }
     }
 }
 
@@ -191,7 +206,7 @@ internal fun Frame.MissedMeeting(navigate: (Screen) -> Unit, notice: (String) ->
         Label("You Missed a Meeting", 6, 491, 400, 28, center = true)
         Txt(if (account == null) "Duru waited at Kuzey 1 Kız Yurdu Banko on 13 Dec at 21:00."
             else "Recorded on ${formatTime(missed.firstOrNull()?.createdAt)}.", 42, 534, 329,
-            color = Muted, align = TextAlign.Center)
+            color = OnPageSoft, align = TextAlign.Center)
         Pill("Warning ${number.coerceAtMost(2)} of 2", 155, 587, 103, Color(0xFFF6C9C6), Red)
         Fill(37, 624, 338, 81, Panel)
         Icon(R.drawable.icon_clock_outline, 51, 636, 20)
@@ -213,7 +228,7 @@ internal fun Frame.CollectingPaused(navigate: (Screen) -> Unit, notice: (String)
     Sheet(357, navigate, notice) {
         Label("Collecting Paused", 6, 394, 400, 28, center = true)
         Txt("You cancelled 3 pick-ups you agreed to collect in the last 30 days.", 44, 441, 325,
-            color = Muted, align = TextAlign.Center)
+            color = OnPageSoft, align = TextAlign.Center)
         Box(card(25, 495, 362, 112, shadow = true))
         Txt("You can collect again in", 25, 509, 362, 13, Muted, align = TextAlign.Center)
         Label(if (account == null) "2d 14h" else "${hours / 24}d ${hours % 24}h", 25, 528, 362, 36, center = true)
@@ -221,7 +236,7 @@ internal fun Frame.CollectingPaused(navigate: (Screen) -> Unit, notice: (String)
         listOf("You can still request pick-ups for yourself", "Cancelling your own requests never counts")
             .forEachIndexed { index, text ->
                 Txt("✓", 26, 619 + index * 24, 20, 15, Color(0xFF2E8B3E), FontWeight.Bold)
-                Txt(text, 46, 620 + index * 24, 340, 13)
+                Txt(text, 46, 620 + index * 24, 340, 13, OnPage)
             }
         Solid("OK", 759, x = 46) { navigate(Screen.Menu) }
         TextAction("Appeal this decision", 835, Red) { navigate(Screen.Appeal) }
@@ -242,7 +257,7 @@ internal fun Frame.Suspended(navigate: (Screen) -> Unit, notice: (String) -> Uni
     ValueRow("Ends", if (account == null) "17 Dec 2026, 10:30" else formatTime(ban?.endsAt), 422)
     ValueRow("Next time", if (account == null) "7-day suspension" else "See Community Rules", 461, divider = false)
     Txt("Shown instead of Home when you open Packo. You can still use Help Center and Profile.",
-        37, 508, 338, 12, Muted, align = TextAlign.Center)
+        37, 508, 338, 12, OnPageSoft, align = TextAlign.Center)
     Solid("Appeal Decision", 685, x = 46) { navigate(Screen.Appeal) }
     Outline("Community Rules", 754, x = 46) { navigate(Screen.CommunityRules) }
     Navigation(navigate, notice, active = 2)
@@ -264,7 +279,7 @@ internal fun Frame.Closed(navigate: (Screen) -> Unit, notice: (String) -> Unit) 
     ValueRow("Shared with", "Yeditepe Student Affairs", 431)
     ValueRow("Appeal by", if (account == null) "21 Dec 2026" else "7 days after decision", 470, divider = false)
     Txt("Shown when you log in. You can't use Packo with this student number any more.",
-        56, 518, 300, 12, Muted, align = TextAlign.Center)
+        56, 518, 300, 12, OnPageSoft, align = TextAlign.Center)
     Solid("Appeal Decision", 702, x = 46) { navigate(Screen.Appeal) }
     TextAction("Contact Student Affairs", 767) { notice("Contacting Student Affairs is not connected yet.") }
     Navigation(navigate, notice, active = 2)

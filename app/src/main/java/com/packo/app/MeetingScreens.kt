@@ -40,7 +40,7 @@ data class MeetingPlan(
     val time: String = "21:00",
 )
 
-private val Places = listOf(
+internal val Places = listOf(
     "Kuzey 1 Kız Yurdu Banko",
     "Kuzey 2 Kız Yurdu Banko",
     "Meydan Kız Yurdu Banko",
@@ -64,7 +64,7 @@ internal fun Frame.WaitMeeting(navigate: (Screen) -> Unit, notice: (String) -> U
         "Wait for meeting request." to false,
     ), top = 300, left = 68)
     WaitingHeart()
-    TapAnywhere { navigate(Screen.MeetingRequest) }
+    AutoAdvance { navigate(Screen.MeetingRequest) }
     Navigation(navigate, notice, active = 1)
 }
 
@@ -89,7 +89,7 @@ private fun Frame.Choice(
         }
         if (options != null) {
             DropdownMenu(expanded, onDismissRequest = { expanded = false },
-                modifier = Modifier.width((width * scale).dp), containerColor = Color.White,
+                modifier = Modifier.width((width * scale).dp), containerColor = Surface,
                 shape = RoundedCornerShape(13.dp)) {
                 options.forEach { option ->
                     DropdownMenuItem(text = { Text(option) }, onClick = {
@@ -126,7 +126,7 @@ private fun TimeDialog(onDismiss: () -> Unit, onTime: (String) -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Surface,
         title = null,
         text = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -159,7 +159,7 @@ internal fun Frame.RequestMeeting(
     var pickTime by remember { mutableStateOf(false) }
 
     Heading("Request Meeting", y = 84, size = 43)
-    Label("Choose where and when to meet your match.", 16, 150, 380, 15, Color(0x80000000),
+    Label("Choose where and when to meet your match.", 16, 150, 380, 15, OnPageSoft,
         FontWeight.Medium, center = true)
     Label("Meeting Place", 54, 234, 300, 20, weight = FontWeight.SemiBold)
     Choice(54, 262, 304, 68, place, "Select a location", Places) { place = it }
@@ -172,7 +172,7 @@ internal fun Frame.RequestMeeting(
     Box(area(54, 574, 304, 83).background(Color(0x335A7FF3), shape))
     Icon(R.drawable.icon_info, 65, 603, 24)
     Label("Your match can accept your meeting\nrequest or suggest a different time or\nlocation.",
-        101, 592, 260, 14, Color(0x66000000), FontWeight.Normal)
+        101, 592, 260, 14, OnPageSoft, FontWeight.Normal)
 
     Solid("Send Request", 748, x = 77, width = 259) {
         if (place.isEmpty() || date.isEmpty() || time.isEmpty()) notice("Select a place, date and time.")
@@ -237,7 +237,7 @@ private fun Frame.PlanCard(plan: MeetingPlan, y: Int, firstRow: Int) {
 @Composable
 internal fun Frame.MeetingRequest(plan: MeetingPlan, navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     Heading("Meeting Request")
-    Label("Meeting request from Msjus", 16, 152, 380, 16, Color.Black, FontWeight.Light, center = true)
+    Label("Meeting request from Msjus", 16, 152, 380, 16, OnPage, FontWeight.Light, center = true)
     PlanCard(plan, 261, firstRow = 314)
     Solid("Accept", 636) { navigate(Screen.MeetingConfirmed) }
     Outline("Request Change", 707) { navigate(Screen.RequestChange) }
@@ -292,8 +292,8 @@ internal fun Frame.PackageReceived(navigate: (Screen) -> Unit, notice: (String) 
 internal fun Frame.PackageDelivered(navigate: (Screen) -> Unit, notice: (String) -> Unit) {
     Heading("Package Delivered", y = 61)
     Art(R.drawable.delivered_mascots, 0, 268, 412, 205)
-    Label("Another successful handover!", 16, 521, 380, 24, Color.Black, center = true)
-    Label("Campus life is easier when we help each other", 16, 561, 380, 15, Color(0x80000000),
+    Label("Another successful handover!", 16, 521, 380, 24, OnPage, center = true)
+    Label("Campus life is easier when we help each other", 16, 561, 380, 15, OnPageSoft,
         FontWeight.Medium, center = true)
     Solid("Done", 740, x = 77, width = 259) { navigate(Screen.Menu) }
     Navigation(navigate, notice, active = 1)

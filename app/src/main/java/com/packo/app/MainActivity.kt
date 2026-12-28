@@ -24,6 +24,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -83,7 +84,6 @@ class MainActivity : ComponentActivity() {
 }
 
 // Renkler Figma tasarımından.
-private val Background = Color(0xFFFFF9F9)
 internal val Blue = Color(0xFF597FF3)
 private val Gray = Color(0xFF57585D)
 private val White = Color.White
@@ -573,8 +573,10 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
             Screen.CreditException, Screen.Appeal -> Screen.Help
         }
     }
-    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Background)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Background).safeDrawingPadding()) {
+    val dark = isSystemInDarkTheme()
+    if (darkMode != dark) darkMode = dark
+    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Page)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Page).safeDrawingPadding()) {
             val width = maxWidth.coerceAtMost(500.dp)
             val scale = width.value / 412f
             val verticalScale = (maxHeight.value / 917f).coerceIn(scale * 0.88f, scale)
@@ -599,7 +601,7 @@ private fun PackoApp(initialScreen: Screen = Screen.Welcome) {
                 label = "Packo screen",
             ) { shown ->
                 val scroll = rememberScrollState()
-                Box(Modifier.fillMaxSize().background(Background).verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxSize().background(Page).verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.width(width).height((917 * verticalScale).dp).clipToBounds()) {
                         CompositionLocalProvider(LocalAccount provides account) { with(frame) {
                             when (shown) {
@@ -768,7 +770,7 @@ internal class Frame(val scale: Float, val verticalScale: Float) {
         }
     }
 
-    fun card(x: Int, y: Int, w: Int, h: Int, fill: Color = White, radius: Int = 13,
+    fun card(x: Int, y: Int, w: Int, h: Int, fill: Color = Surface, radius: Int = 13,
              shadow: Boolean = false): Modifier {
         val shape = RoundedCornerShape((radius * scale).dp)
         return area(x, y, w, h).then(if (shadow) Modifier.shadow(2.dp, shape) else Modifier)
@@ -901,7 +903,7 @@ private fun Frame.Welcome(navigate: (Screen) -> Unit) {
         label = "Figma mascot pose",
     )
     Label("HELLO!", 32, 68, 220, 36, weight = FontWeight.Black)
-    Label("Welcome to Packo", 32, 117, 250, 20, Gray, FontWeight.Medium)
+    Label("Welcome to Packo", 32, 117, 250, 20, if (darkMode) OnPage else Gray, FontWeight.Medium)
     Image(poses[pose.roundToInt()], null, area(-56, 188, 298, 380), contentScale = ContentScale.FillBounds)
     Action("Log In", 663, shadow = true, x = 47, width = 319, size = 18) { navigate(Screen.Login) }
     Action("Sign Up", 742, shadow = true, x = 47, width = 319) { navigate(Screen.SignUp) }
@@ -930,9 +932,9 @@ private fun Frame.Account(signUp: Boolean, navigate: (Screen) -> Unit, loggingIn
             onLogin(fields[0].trim(), fields[1])
         }
     }
-    if (!signUp) Link("Forgot your password?", 781, Color.Black) { navigate(Screen.ForgotPassword) }
+    if (!signUp) Link("Forgot your password?", 781, if (darkMode) Coral else Color.Black) { navigate(Screen.ForgotPassword) }
     val footer = buildAnnotatedString {
-        withStyle(SpanStyle(color = Color.Black)) {
+        withStyle(SpanStyle(color = OnPage)) {
             append(if (signUp) "Already have an account?  " else "Don’t have an account?  ")
         }
         withStyle(SpanStyle(color = Blue, fontWeight = FontWeight.SemiBold)) {
@@ -1031,7 +1033,7 @@ private fun Frame.Pickup(
     var expanded by remember { mutableStateOf(false) }
     Label("Select Delivery Company", 16, 63, 380, 26, center = true)
     Label("We'll match you with a student using the same\ndelivery company.", 40, 170, 332, 15,
-        Color(0x80000000), FontWeight.Medium, center = true)
+        OnPageSoft, FontWeight.Medium, center = true)
     Label("Delivery Company", 56, 356, 300, 20, weight = FontWeight.SemiBold)
     Box(card(56, 390, 304, 68, shadow = true).clickable {
             if (token == null) {
@@ -1055,7 +1057,7 @@ private fun Frame.Pickup(
         DropdownMenu(
             expanded, onDismissRequest = { expanded = false },
             modifier = Modifier.width((304 * scale).dp),
-            containerColor = White,
+            containerColor = Surface,
             shape = RoundedCornerShape(13.dp),
         ) {
             carriers.forEach { item ->
@@ -1110,9 +1112,9 @@ private fun Frame.Match(
         "REQUESTER" -> "Share your parcel information with your match."
         "HELPER" -> "Your match will share the parcel details with you."
         else -> "Match unavailable"
-    }, 20, 128, 372, 15, Color(0x80000000), FontWeight.Medium, center = true)
+    }, 20, 128, 372, 15, OnPageSoft, FontWeight.Medium, center = true)
     Art(R.drawable.match_mascots, -28, 197, 453, 293)
-    Label("You Matched With", 40, 543, 332, 24, Color.Black, FontWeight.Medium, center = true)
+    Label("You Matched With", 40, 543, 332, 24, OnPage, FontWeight.Medium, center = true)
     // API henüz eşleşilen kişinin adını göndermiyor.
     Label("A Student", 40, 574, 332, 48, Green, center = true)
     Action("Continue", 710) {
@@ -1188,7 +1190,7 @@ private fun Frame.Details(
                 loadFailed -> "Unable to load details"
                 else -> "Share your parcel information with your match."
             },
-            20, 158, 372, 15, Navy, FontWeight.Medium, center = true
+            20, 158, 372, 15, if (darkMode) OnPage else Navy, FontWeight.Medium, center = true
         )
 
         Label("Pick up Code", 53, 260, 300, 20, weight = FontWeight.SemiBold)
@@ -1210,9 +1212,9 @@ private fun Frame.Details(
             if (!loading && !saving && !loadFailed && allowed)
                 notes = it.take(500)
         }
-        LockIcon(58, 606, Color(0x80021C6D))
+        LockIcon(58, 606, if (darkMode) OnPageSoft else Color(0x80021C6D))
         Label("Your parcel details will only be shared\nwith your match.", 82, 602, 300, 14,
-            Color(0x80021C6D), FontWeight.Medium)
+            if (darkMode) OnPageSoft else Color(0x80021C6D), FontWeight.Medium)
 
         Action(
             when {
@@ -1258,10 +1260,22 @@ private fun Frame.Details(
         }
         Link("Cancel this match", 783, Pink, cancel)
     } else if (allowed && token != null && !loading && !loadFailed && details == null) {
-        // Figma: "Waiting for Package Details"
+        // Figma: "Waiting for Package Details". Bilgiler gelince ekran kendiliğinden değişir.
+        LaunchedEffect(token, matchId) {
+            while (details == null) {
+                kotlinx.coroutines.delay(3000)
+                try {
+                    details = api.getPickupDetails(token, matchId!!)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Sonraki turda yeniden denenir.
+                }
+            }
+        }
         Label("Waiting for Package Details", 8, 98, 396, 26, center = true)
         Label("Your match is getting the package information ready.\nCheck again in a moment.",
-            20, 181, 372, 15, Color.Black, FontWeight.Normal, center = true)
+            20, 181, 372, 15, OnPage, FontWeight.Normal, center = true)
         Box(card(48, 249, 316, 140))
         CheckBoxIcon(70, 291, checked = true)
         Box(area(79, 311, 1, 23).background(Hint))
@@ -1282,7 +1296,7 @@ private fun Frame.Details(
                 details == null -> "Waiting for the requester to share details"
                 else -> "Your match shared these details"
             },
-            20, 152, 372, 15, Color.Black, FontWeight.Normal, center = true
+            20, 152, 372, 15, OnPage, FontWeight.Normal, center = true
         )
 
         Column(
