@@ -56,27 +56,26 @@ internal fun Frame.Profile(
     val mail = if (account == null) "msjus@std.yeditepe.edu.tr" else me?.email.orEmpty()
     val credits = if (account == null) "2/3 credits" else account.standing?.let { "${it.credits}/${it.maxCredits} credits" }
 
-    Label("My Profile", 20, 96, 372, 32, center = true)
+    Label("My Profile", 20, 97, 372, 26, center = true)
 
-    Box(area(39, 178, 64, 64).background(Soft, CircleShape), contentAlignment = Alignment.Center) {
-        Text(name.take(1), color = Blue, fontSize = (26 * scale).sp, fontWeight = FontWeight.ExtraBold, fontFamily = Inter)
-    }
-    Label(name, 123, 182, 260, 20, OnPage, FontWeight.SemiBold)
-    Label(mail, 123, 206, 260, 13, OnPageSoft, FontWeight.Normal)
-    Label("Student no. ${studentNumber ?: "20230123"}", 123, 223, 260, 13, OnPageSoft, FontWeight.Normal)
+    Box(area(35, 171, 68, 67).background(Soft, CircleShape))
+    Art(R.drawable.profile_mascot, 36, 182, 65, 56)
+    Label(name, 123, 173, 260, 20, OnPage, FontWeight.SemiBold)
+    Label(mail, 123, 197, 260, 13, OnPageSoft, FontWeight.Normal)
+    Label("Student no. ${studentNumber ?: "20230123"}", 123, 214, 260, 13, OnPageSoft, FontWeight.Normal)
 
-    Box(card(24, 309, 364, 207, radius = 16, shadow = true))
-    ListRow(R.drawable.profile_shield, "Trust & Credits", 24, 310, 364, 49, badge = credits) {
+    Box(card(24, 269, 364, 207, radius = 16, shadow = true))
+    ListRow(R.drawable.profile_shield, "Trust & Credits", 24, 270, 364, 49, badge = credits) {
         navigate(Screen.Standing)
     }
-    ListRow(R.drawable.profile_help, "Help Center", 24, 359, 364, 49) { navigate(Screen.Help) }
-    ListRow(R.drawable.profile_list, "Parcel History", 24, 409, 364, 49) {
+    ListRow(R.drawable.profile_help, "Help Center", 24, 319, 364, 49) { navigate(Screen.Help) }
+    ListRow(R.drawable.profile_list, "Parcel History", 24, 369, 364, 49) {
         navigate(Screen.ParcelHistory)
     }
-    ListRow(R.drawable.profile_gear, "App Settings", 24, 459, 364, 48, divider = false) { navigate(Screen.Settings) }
+    ListRow(R.drawable.profile_gear, "App Settings", 24, 419, 364, 48, divider = false) { navigate(Screen.Settings) }
 
-    Box(card(24, 538, 364, 50, radius = 16))
-    ListRow(R.drawable.profile_logout, "Log Out", 24, 539, 364, 48, color = Logout,
+    Box(card(24, 515, 364, 51, radius = 16))
+    ListRow(R.drawable.profile_logout, "Log Out", 24, 516, 364, 49, color = Logout,
         divider = false, chevron = false, action = logout)
 
     Navigation(navigate, notice, active = 3)

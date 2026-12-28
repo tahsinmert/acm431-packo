@@ -84,7 +84,8 @@ private fun Frame.Choice(
         Row(Modifier.fillMaxSize().padding(start = (13 * scale).dp, end = (15 * scale).dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(value.ifEmpty { hint }, Modifier.weight(1f), color = if (value.isEmpty()) Hint else Blue,
-                fontSize = (16 * scale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, letterSpacing = 0.sp)
+                fontSize = (16 * scale).sp, maxLines = 1, letterSpacing = 0.sp,
+                fontWeight = if (value.isEmpty()) FontWeight.Light else FontWeight.SemiBold)
             Image(painterResource(R.drawable.icon_chevron_down), null, Modifier.size((21 * scale).dp))
         }
         if (options != null) {
@@ -158,23 +159,12 @@ internal fun Frame.RequestMeeting(
     var time by remember { mutableStateOf("") }
     var pickTime by remember { mutableStateOf(false) }
 
-    Heading("Request Meeting", y = 84, size = 43)
-    Label("Choose where and when to meet your match.", 16, 150, 380, 15, OnPageSoft,
-        FontWeight.Medium, center = true)
-    Label("Meeting Place", 54, 234, 300, 20, weight = FontWeight.SemiBold)
-    Choice(54, 262, 304, 68, place, "Select a location", Places) { place = it }
-    Label("Date", 53, 343, 300, 20, weight = FontWeight.SemiBold)
-    Choice(54, 371, 304, 68, date, "Select a date", Dates) { date = it }
-    Label("Time", 52, 452, 300, 20, weight = FontWeight.SemiBold)
-    Choice(53, 480, 304, 68, time, "Select a Time", open = { pickTime = true })
+    Heading("Request Meeting", y = 96, size = 26)
+    Choice(44, 246, 319, 57, place, "Meeting Place", Places) { place = it }
+    Choice(44, 328, 319, 57, date, "Date", Dates) { date = it }
+    Choice(44, 410, 319, 57, time, "Time", open = { pickTime = true })
 
-    val shape = RoundedCornerShape((13 * scale).dp)
-    Box(area(54, 574, 304, 83).background(Color(0x335A7FF3), shape))
-    Icon(R.drawable.icon_info, 65, 603, 24)
-    Label("Your match can accept your meeting\nrequest or suggest a different time or\nlocation.",
-        101, 592, 260, 14, OnPageSoft, FontWeight.Normal)
-
-    Solid("Send Request", 748, x = 77, width = 259) {
+    Solid("Send Request", 707, x = 46) {
         if (place.isEmpty() || date.isEmpty() || time.isEmpty()) notice("Select a place, date and time.")
         else send(MeetingPlan(place, date, time))
     }
